@@ -211,7 +211,7 @@
     <button id="import" title="Add templates from an exported file">Import</button>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
-  <p class="tip">Tip: type <code>{date}</code> in a template and it becomes today's date, or pick a layout like <code>{date:DD/MM/YYYY}</code> or <code>{date:D MMMM YYYY}</code>.</p>
+  <p class="tip">Tip: type <code>{date}</code> or <code>{time}</code> in a template and it becomes today's date or the current time. Pick a layout with e.g. <code>{date:DD/MM/YYYY}</code>, <code>{date:D MMMM YYYY}</code>, <code>{time:HH:mm}</code> or <code>{time:h:mm a}</code>.</p>
 </main>
 
 <template id="tpl">
@@ -253,7 +253,7 @@
     : { title: String(t.title ?? ''), text: String(t.text ?? '') };
   const valid = t => typeof t === 'string' ||
     (t && typeof t === 'object' && ['title', 'text'].every(k => t[k] == null || typeof t[k] === 'string'));
-  // A locked box shows its text with {date} filled in; the original text is kept here.
+  // A locked box shows its text with {date} and {time} filled in; the original text is kept here.
   const raw = new WeakMap();
   const read = b => {
     const ta = b.querySelector('textarea');
@@ -282,9 +282,22 @@
     };
     return f.replace(/YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|Do|DD|D/g, k => parts[k]);
   };
+  // {time} -> the current time (hours and minutes) in the browser's usual style.
+  // {time:FORMAT} -> laid out with these codes:
+  //   HH 14  H 14  hh 02  h 2  mm 05  ss 09  A PM  a pm
+  const formatTime = (d, f) => {
+    if (!f) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const h = d.getHours(), h12 = h % 12 || 12;
+    const parts = {
+      HH: pad(h), H: h, hh: pad(h12), h: h12, mm: pad(d.getMinutes()), ss: pad(d.getSeconds()),
+      A: h < 12 ? 'AM' : 'PM', a: h < 12 ? 'am' : 'pm'
+    };
+    return f.replace(/HH|H|hh|h|mm|ss|A|a/g, k => parts[k]);
+  };
   const fill = text => {
     const now = new Date();
-    return text.replace(/\{date(?::([^{}]*))?\}/gi, (_, f) => formatDate(now, f && f.trim()));
+    return text.replace(/\{(date|time)(?::([^{}]*))?\}/gi, (_, kind, f) =>
+      (kind.toLowerCase() === 'date' ? formatDate : formatTime)(now, f && f.trim()));
   };
   const isEmpty = t => !t.title.trim() && !t.text.trim();
 
@@ -517,7 +530,7 @@
     save();
   });
 
-  // Keep the shown dates current if the page stays open past midnight
+  // Keep the shown dates and times current while the page stays open
   const refreshDates = () => [...list.children].forEach(box => {
     if (box.classList.contains('editing')) return;
     const ta = box.querySelector('textarea');
@@ -526,7 +539,7 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDates(); });
   window.addEventListener('focus', refreshDates);
-  setInterval(refreshDates, 60000);
+  setInterval(refreshDates, 5000);
 
   window.addEventListener('resize', () => { list.querySelectorAll('textarea').forEach(fit); renderNav(); });
 })();
