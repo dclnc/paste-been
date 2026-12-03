@@ -184,6 +184,13 @@
     margin-top: 24px;
   }
   .io button { font-size: 12px; height: 26px; }
+  .tip {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+  }
+  .tip code { font: inherit; color: var(--text); }
 </style>
 </head>
 <body>
@@ -204,6 +211,7 @@
     <button id="import" title="Add templates from an exported file">Import</button>
     <input id="file" type="file" accept=".json,application/json" hidden>
   </div>
+  <p class="tip">Tip: type <code>{date}</code> in a template and it becomes today's date, or pick a layout like <code>{date:DD/MM/YYYY}</code> or <code>{date:D MMMM YYYY}</code>.</p>
 </main>
 
 <template id="tpl">
@@ -245,7 +253,39 @@
     : { title: String(t.title ?? ''), text: String(t.text ?? '') };
   const valid = t => typeof t === 'string' ||
     (t && typeof t === 'object' && ['title', 'text'].every(k => t[k] == null || typeof t[k] === 'string'));
-  const read = b => ({ title: b.querySelector('.title').value, text: b.querySelector('textarea').value });
+  // A locked box shows its text with {date} filled in; the original text is kept here.
+  const raw = new WeakMap();
+  const read = b => {
+    const ta = b.querySelector('textarea');
+    return {
+      title: b.querySelector('.title').value,
+      text: b.classList.contains('editing') ? ta.value : raw.get(b) ?? ta.value
+    };
+  };
+
+  // {date} -> today's date in the browser's usual style.
+  // {date:FORMAT} -> today's date laid out with these codes:
+  //   YYYY 2026  YY 26  MMMM December  MMM Dec  MM 12  M 12
+  //   dddd Thursday  ddd Thu  DD 03  D 3  Do 3rd
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December'];
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const pad = n => String(n).padStart(2, '0');
+  const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  const formatDate = (d, f) => {
+    if (!f) return d.toLocaleDateString();
+    const day = d.getDate(), month = d.getMonth(), year = d.getFullYear();
+    const parts = {
+      YYYY: year, YY: pad(year % 100), MMMM: MONTHS[month], MMM: MONTHS[month].slice(0, 3),
+      MM: pad(month + 1), M: month + 1, dddd: DAYS[d.getDay()], ddd: DAYS[d.getDay()].slice(0, 3),
+      Do: ordinal(day), DD: pad(day), D: day
+    };
+    return f.replace(/YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|Do|DD|D/g, k => parts[k]);
+  };
+  const fill = text => {
+    const now = new Date();
+    return text.replace(/\{date(?::([^{}]*))?\}/gi, (_, f) => formatDate(now, f && f.trim()));
+  };
   const isEmpty = t => !t.title.trim() && !t.text.trim();
 
   const load = () => {
@@ -291,7 +331,14 @@
     const ta = box.querySelector('textarea');
     const title = box.querySelector('.title');
     const lock = box.querySelector('.lock');
+    const was = box.classList.contains('editing');
+    if (on && !was && raw.has(box)) ta.value = raw.get(box);
+    if (!on) {
+      if (was || !raw.has(box)) raw.set(box, ta.value);
+      ta.value = fill(raw.get(box));
+    }
     box.classList.toggle('editing', on);
+    fit(ta);
     ta.readOnly = title.readOnly = !on;
     title.tabIndex = on ? 0 : -1;
     lock.innerHTML = (on ? ICON.editing + 'Done' : ICON.locked + 'Edit');
@@ -414,7 +461,7 @@
 
     let timer;
     copy.addEventListener('click', async () => {
-      const ok = await copyText(ta.value.replace(/\r\n?/g, '\n'));
+      const ok = await copyText(fill(read(box).text).replace(/\r\n?/g, '\n'));
       clearTimeout(timer);
       copy.classList.toggle('done', ok);
       copy.innerHTML = ok ? ICON.check + 'Copied' : ICON.copy + 'Failed';
@@ -469,6 +516,17 @@
     templates.map(norm).filter(t => !isEmpty(t)).forEach(t => make(t, false));
     save();
   });
+
+  // Keep the shown dates current if the page stays open past midnight
+  const refreshDates = () => [...list.children].forEach(box => {
+    if (box.classList.contains('editing')) return;
+    const ta = box.querySelector('textarea');
+    const text = fill(raw.get(box) ?? ta.value);
+    if (ta.value !== text) { ta.value = text; fit(ta); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDates(); });
+  window.addEventListener('focus', refreshDates);
+  setInterval(refreshDates, 60000);
 
   window.addEventListener('resize', () => { list.querySelectorAll('textarea').forEach(fit); renderNav(); });
 })();
