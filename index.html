@@ -541,6 +541,57 @@
   window.addEventListener('focus', refreshDates);
   setInterval(refreshDates, 5000);
 
+  // Selecting text by dragging upwards: the browser only scrolls once the pointer
+  // reaches the very top of the window, but the jump bar covers that strip, so the
+  // text being selected slides out of sight behind it. Scroll up as soon as the
+  // pointer reaches the bar instead, faster the further in it goes.
+  // The highlight is stretched to follow, without waiting for the mouse to move.
+  const extendSelection = (ta, anchor, x, y) => {
+    const r = ta.getBoundingClientRect();
+    let pos = 0;
+    if (y > r.top && document.caretPositionFromPoint) {
+      nav.style.pointerEvents = 'none'; // find the text hidden behind the bar, not the bar
+      const c = document.caretPositionFromPoint(Math.min(Math.max(x, r.left + 1), r.right - 1), y);
+      nav.style.pointerEvents = '';
+      if (!c || c.offsetNode !== ta) return;
+      pos = c.offset;
+    }
+    if (pos < anchor) ta.setSelectionRange(pos, anchor, 'backward');
+    else ta.setSelectionRange(anchor, pos, 'forward');
+  };
+  document.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.pointerType !== 'mouse' || !e.target.matches('#list textarea')) return;
+    const ta = e.target, id = e.pointerId, startY = e.clientY;
+    let x = e.clientX, y = startY, moved = false, anchor, raf;
+    const tick = () => {
+      // By the first frame the click has placed the caret: that's where the selection is anchored
+      anchor ??= ta.selectionDirection === 'backward' ? ta.selectionEnd : ta.selectionStart;
+      const edge = nav.hidden ? 0 : nav.getBoundingClientRect().bottom + 16;
+      if (moved && y < edge) {
+        const before = scrollY;
+        scrollBy(0, -Math.ceil(Math.min(edge - y, 120) / 5));
+        if (scrollY !== before) extendSelection(ta, anchor, x, y);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const onMove = ev => {
+      if (ev.pointerId !== id) return;
+      x = ev.clientX; y = ev.clientY;
+      if (Math.abs(y - startY) > 4) moved = true;
+    };
+    const onEnd = ev => {
+      if (ev.pointerId !== id) return;
+      cancelAnimationFrame(raf);
+      removeEventListener('pointermove', onMove);
+      removeEventListener('pointerup', onEnd);
+      removeEventListener('pointercancel', onEnd);
+    };
+    addEventListener('pointermove', onMove);
+    addEventListener('pointerup', onEnd);
+    addEventListener('pointercancel', onEnd);
+  });
+
   window.addEventListener('resize', () => { list.querySelectorAll('textarea').forEach(fit); renderNav(); });
 })();
 </script>
