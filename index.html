@@ -68,7 +68,17 @@
   }
   .box button { font-size: inherit; }
   .box.editing { border-color: var(--focus); }
-  .box { scroll-margin-top: var(--navh, 12px); }
+  .box { position: relative; overflow: hidden; scroll-margin-top: 12px; }
+  /* A coloured box gets a stripe down its left edge, matching its pill */
+  .box[data-color]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 4px;
+    background: var(--c);
+  }
   .box.flash { animation: flash 1s ease-out; }
   @keyframes flash { from { box-shadow: 0 0 0 3px var(--focus); } to { box-shadow: 0 0 0 3px transparent; } }
   .title {
@@ -85,31 +95,190 @@
   }
   .title[readonly] { cursor: default; }
   .title::placeholder { color: var(--muted); font-weight: 400; }
+  /* Colour labels. Stored by name so each can have a light and a dark shade. */
+  [data-color="red"]    { --c: #d64541; }
+  [data-color="orange"] { --c: #e27a2e; }
+  [data-color="yellow"] { --c: #cfa212; }
+  [data-color="green"]  { --c: #2f9e5b; }
+  [data-color="teal"]   { --c: #16999a; }
+  [data-color="blue"]   { --c: #3b7dd8; }
+  [data-color="purple"] { --c: #8a5cd0; }
+  [data-color="pink"]   { --c: #d6538f; }
+  [data-color="grey"]   { --c: #85857f; }
+  @media (prefers-color-scheme: dark) {
+    [data-color="red"]    { --c: #ec6f69; }
+    [data-color="orange"] { --c: #f29a55; }
+    [data-color="yellow"] { --c: #e6c440; }
+    [data-color="green"]  { --c: #4cc27f; }
+    [data-color="teal"]   { --c: #3cc1c1; }
+    [data-color="blue"]   { --c: #6ea3f2; }
+    [data-color="purple"] { --c: #ac89ee; }
+    [data-color="pink"]   { --c: #ec7fb0; }
+    [data-color="grey"]   { --c: #9a9a95; }
+  }
+
+  /* Sidebar of shortcuts: one pill per box */
+  :root { --sbw: 240px; }
   #nav {
-    position: sticky;
+    position: fixed;
     top: 0;
-    z-index: 2;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-height: 30vh;
-    overflow-y: auto;
-    margin: 0 -16px 14px;
-    padding: 10px 16px;
+    flex-direction: column;
+    width: var(--sbw);
+    padding: 46px 0 12px;
+    border-right: 1px solid var(--line);
     background: var(--bg);
   }
-  #nav[hidden] { display: none; }
-  #nav button {
-    height: 28px;
-    max-width: 220px;
+  #nav h2 {
+    margin: 0 22px 10px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  #pills {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    padding: 2px 14px 12px;
+  }
+  #pills:empty::before {
+    content: "No boxes yet";
+    padding: 0 8px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  #nav .hint {
+    margin: 8px 22px 0;
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .pill {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 32px;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--card);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .pill:hover { border-color: var(--muted); }
+  .pill[data-color] {
+    border-color: color-mix(in srgb, var(--c) 45%, var(--line));
+    background: color-mix(in srgb, var(--c) 13%, var(--card));
+  }
+  .pill[data-color]:hover { border-color: var(--c); }
+  .pill .dot {
+    flex: none;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin-left: 2px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .pill .dot:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .pill .jump {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 12px 0 4px;
+    border-radius: 0 16px 16px 0;
+    background: transparent;
     color: var(--text);
   }
-  #nav button:hover { border-color: var(--muted); }
-  #nav button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #nav button.untitled { color: var(--muted); font-style: italic; }
+  .pill .jump span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pill.untitled .jump { color: var(--muted); font-style: italic; }
+  .pill.dragging {
+    position: relative;
+    z-index: 1;
+    border-color: var(--muted);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .15);
+  }
+  /* A colour swatch: a filled circle, or a dashed ring for "no colour" */
+  .swatch {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    border: 1.5px dashed var(--muted);
+    border-radius: 50%;
+  }
+  [data-color] > .swatch, [data-color] > * > .swatch { border: 0; background: var(--c); }
+
+  /* Colour picker */
+  #palette {
+    position: fixed;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(5, 30px);
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
+  }
+  #palette[hidden] { display: none; }
+  #palette button {
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  #palette .swatch { width: 18px; height: 18px; }
+  #palette button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+
+  #navToggle, #scrim { display: none; }
+  @media (min-width: 860px) {
+    body { padding-left: var(--sbw); }
+  }
+  /* Narrow screens: the sidebar slides in from the left */
+  @media (max-width: 859px) {
+    #nav {
+      width: min(280px, 85vw);
+      visibility: hidden;
+      transform: translateX(-100%);
+      transition: transform .2s, visibility 0s .2s;
+    }
+    body.nav-open #nav {
+      visibility: visible;
+      transform: none;
+      box-shadow: 0 0 40px rgba(0, 0, 0, .2);
+      transition: transform .2s;
+    }
+    body.nav-open #scrim {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background: rgba(0, 0, 0, .3);
+    }
+    #navToggle {
+      display: inline-flex;
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 2;
+      height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+    }
+  }
   textarea {
     display: block;
     width: 100%;
@@ -162,8 +331,8 @@
   button:hover { color: var(--text); background: var(--bg); }
   button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
   button svg { width: 15px; height: 15px; flex: none; }
-  .del { display: none; }
-  .box.editing .del { display: inline-flex; }
+  .del, .color { display: none; }
+  .box.editing .del, .box.editing .color { display: inline-flex; }
   .del:hover { color: var(--danger); }
   .copy { color: var(--text); }
   .copy.done { color: var(--ok); }
@@ -194,6 +363,17 @@
 </style>
 </head>
 <body>
+<nav id="nav" aria-label="Shortcuts">
+  <h2>Shortcuts</h2>
+  <div id="pills"></div>
+  <p class="hint">Drag a pill to reorder your boxes. Click its dot to pick a colour.</p>
+</nav>
+<div id="scrim"></div>
+<button id="navToggle" aria-label="Show shortcuts" aria-expanded="false">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+  Shortcuts
+</button>
+<div id="palette" role="menu" aria-label="Colour" hidden></div>
 <main>
   <header class="brand">
     <svg viewBox="0 0 120 120" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -203,7 +383,6 @@
     </svg>
     <h1>paste been</h1>
   </header>
-  <nav id="nav" aria-label="Jump to a box" hidden></nav>
   <div id="list"></div>
   <button id="add" aria-label="Add box">+</button>
   <div class="io">
@@ -223,6 +402,7 @@
         <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg>
       </button>
       <button class="lock"></button>
+      <button class="color" title="Colour label" aria-haspopup="menu"><span class="swatch"></span>Colour</button>
       <button class="del" title="Delete box">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>
         Delete
@@ -246,20 +426,28 @@
     check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>'
   };
 
-  const nav = document.getElementById('nav');
+  const pillList = document.getElementById('pills');
+  const palette = document.getElementById('palette');
+  const COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
 
-  // A template is { title, text }. Older saves and exports stored plain strings.
-  const norm = t => typeof t === 'string' ? { title: '', text: t }
-    : { title: String(t.title ?? ''), text: String(t.text ?? '') };
+  // A template is { title, text, color }. Older saves and exports stored plain strings,
+  // or { title, text } with no colour.
+  const norm = t => typeof t === 'string' ? { title: '', text: t, color: '' }
+    : { title: String(t.title ?? ''), text: String(t.text ?? ''), color: COLORS.includes(t.color) ? t.color : '' };
   const valid = t => typeof t === 'string' ||
-    (t && typeof t === 'object' && ['title', 'text'].every(k => t[k] == null || typeof t[k] === 'string'));
+    (t && typeof t === 'object' && ['title', 'text', 'color'].every(k => t[k] == null || typeof t[k] === 'string'));
+  const setColor = (el, color) => {
+    if (color) el.dataset.color = color;
+    else delete el.dataset.color;
+  };
   // A locked box shows its text with {date} and {time} filled in; the original text is kept here.
   const raw = new WeakMap();
   const read = b => {
     const ta = b.querySelector('textarea');
     return {
       title: b.querySelector('.title').value,
-      text: b.classList.contains('editing') ? ta.value : raw.get(b) ?? ta.value
+      text: b.classList.contains('editing') ? ta.value : raw.get(b) ?? ta.value,
+      color: b.dataset.color || ''
     };
   };
 
@@ -308,29 +496,206 @@
     } catch { return []; }
   };
 
-  // Jump bar: one chip per box, labelled by its title (or first line if untitled)
+  // On narrow screens the sidebar is a drawer, opened with the Shortcuts button
+  const narrow = matchMedia('(max-width: 859px)');
+  const toggle = document.getElementById('navToggle');
+  const setNavOpen = open => {
+    document.body.classList.toggle('nav-open', open);
+    toggle.setAttribute('aria-expanded', open);
+    toggle.setAttribute('aria-label', open ? 'Hide shortcuts' : 'Show shortcuts');
+    if (open) pillList.querySelector('.jump')?.focus();
+  };
+  toggle.addEventListener('click', () => setNavOpen(!document.body.classList.contains('nav-open')));
+  document.getElementById('scrim').addEventListener('click', () => setNavOpen(false));
+
   const jump = box => {
+    if (narrow.matches) setNavOpen(false);
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     box.classList.remove('flash');
     box.offsetHeight;
     box.classList.add('flash');
   };
+
+  // Colour picker: one shared menu, opened from a pill's dot or a box's Colour button
+  let paletteFor = null, paletteFrom = null;
+  const colorBox = (box, color) => {
+    setColor(box, color);
+    setColor(box.querySelector('.color'), color);
+  };
+  const closePalette = refocus => {
+    if (palette.hidden) return;
+    palette.hidden = true;
+    if (refocus) paletteFrom?.focus();
+    paletteFor = paletteFrom = null;
+  };
+  const openPalette = (anchor, box) => {
+    if (paletteFrom === anchor) return closePalette();
+    paletteFor = box;
+    paletteFrom = anchor;
+    const current = box.dataset.color || '';
+    palette.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.value === current));
+    palette.hidden = false;
+    const a = anchor.getBoundingClientRect(), p = palette.getBoundingClientRect();
+    let top = a.bottom + 6;
+    if (top + p.height > innerHeight - 8) top = a.top - p.height - 6;
+    palette.style.left = Math.max(8, Math.min(a.left, innerWidth - p.width - 8)) + 'px';
+    palette.style.top = Math.max(8, top) + 'px';
+    palette.querySelector('[aria-checked="true"]').focus();
+  };
+  ['', ...COLORS].forEach(color => {
+    const b = document.createElement('button');
+    b.value = color;
+    setColor(b, color);
+    b.setAttribute('role', 'menuitemradio');
+    b.title = color ? color[0].toUpperCase() + color.slice(1) : 'No colour';
+    b.setAttribute('aria-label', b.title);
+    b.innerHTML = '<span class="swatch"></span>';
+    b.addEventListener('click', () => {
+      if (paletteFor) { colorBox(paletteFor, color); save(); }
+      closePalette(true);
+    });
+    palette.append(b);
+  });
+  palette.addEventListener('keydown', e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -5, ArrowDown: 5 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const items = [...palette.children];
+    items[Math.max(0, Math.min(items.length - 1, items.indexOf(document.activeElement) + step))].focus();
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!palette.hidden && !palette.contains(e.target) && !paletteFrom?.contains(e.target)) closePalette();
+  });
+  document.addEventListener('scroll', () => closePalette(), true);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!palette.hidden) closePalette(true);
+    else if (document.body.classList.contains('nav-open')) { setNavOpen(false); toggle.focus(); }
+  });
+
+  // Sidebar: one pill per box, labelled by its title (or first line if untitled).
+  // Each box keeps its pill, which is updated in place so focus survives a re-render.
+  const pills = new WeakMap(); // box -> pill
+  const boxOf = new WeakMap(); // pill -> box
+
+  // Put the boxes in the same order as the pills
+  const orderBoxesLikePills = () => [...pillList.children].forEach((p, i) => {
+    if (list.children[i] !== boxOf.get(p)) list.insertBefore(boxOf.get(p), list.children[i]);
+  });
+
+  const enablePillDrag = (pill, handle) => {
+    // Mouse: drag once the pointer moves. Touch: press and hold first, so a swipe still scrolls.
+    pill.addEventListener('touchmove', e => { if (pill.classList.contains('dragging')) e.preventDefault(); }, { passive: false });
+    // A long press would otherwise open the browser's menu
+    pill.addEventListener('contextmenu', e => { if (pill.touched) e.preventDefault(); });
+    handle.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const id = e.pointerId, touch = pill.touched = e.pointerType !== 'mouse';
+      const contentY = y => y - pillList.getBoundingClientRect().top + pillList.scrollTop;
+      const startY = contentY(e.clientY), startTop = pill.offsetTop;
+      let clientY = e.clientY, dragging = false, raf, hold;
+      pill.dragged = false;
+
+      const update = () => {
+        const y = contentY(clientY);
+        const mid = el => el.offsetTop + el.offsetHeight / 2;
+        let sib;
+        while ((sib = pill.nextElementSibling) && y > mid(sib)) moveNext(pill, sib, true);
+        while ((sib = pill.previousElementSibling) && y < mid(sib)) moveNext(pill, sib, false);
+        pill.style.transform = `translateY(${y - startY - (pill.offsetTop - startTop)}px)`;
+      };
+      // Scroll the sidebar when dragging near its top or bottom edge
+      const tick = () => {
+        const r = pillList.getBoundingClientRect(), edge = 40;
+        if (clientY < r.top + edge) pillList.scrollTop -= Math.ceil((r.top + edge - clientY) / 4);
+        else if (clientY > r.bottom - edge) pillList.scrollTop += Math.ceil((clientY - r.bottom + edge) / 4);
+        update();
+        raf = requestAnimationFrame(tick);
+      };
+      const begin = () => {
+        dragging = pill.dragged = true;
+        closePalette();
+        pill.style.transition = 'none';
+        pill.classList.add('dragging');
+        document.body.classList.add('drag');
+        raf = requestAnimationFrame(tick);
+      };
+      const stop = () => {
+        clearTimeout(hold);
+        cancelAnimationFrame(raf);
+        removeEventListener('pointermove', onMove);
+        removeEventListener('pointerup', onEnd);
+        removeEventListener('pointercancel', onEnd);
+      };
+      const onMove = ev => {
+        if (ev.pointerId !== id) return;
+        if (dragging) { clientY = ev.clientY; update(); }
+        else if (Math.abs(ev.clientY - e.clientY) + Math.abs(ev.clientX - e.clientX) > (touch ? 10 : 4)) {
+          if (touch) stop(); // moved before the hold finished: it's a scroll
+          else { clientY = ev.clientY; begin(); }
+        }
+      };
+      const onEnd = ev => {
+        if (ev.pointerId !== id) return;
+        stop();
+        if (!dragging) return;
+        document.body.classList.remove('drag');
+        pill.style.transition = 'transform .15s';
+        pill.style.transform = '';
+        setTimeout(() => { pill.classList.remove('dragging'); pill.style.transition = ''; }, 150);
+        orderBoxesLikePills();
+        save();
+      };
+      if (touch) hold = setTimeout(begin, 350);
+      addEventListener('pointermove', onMove);
+      addEventListener('pointerup', onEnd);
+      addEventListener('pointercancel', onEnd);
+    });
+  };
+
+  const makePill = box => {
+    const pill = document.createElement('div');
+    pill.className = 'pill';
+    pill.innerHTML = '<button class="dot" aria-haspopup="menu"><span class="swatch"></span></button>' +
+      '<button class="jump"><span></span></button>';
+    const dot = pill.querySelector('.dot'), go = pill.querySelector('.jump');
+    dot.addEventListener('click', () => openPalette(dot, box));
+    go.addEventListener('click', () => { if (!pill.dragged) jump(box); });
+    // ↑ / ↓ move between pills; Alt+↑ / Alt+↓ move the pill (and its box)
+    go.addEventListener('keydown', e => {
+      const up = e.key === 'ArrowUp';
+      if (!up && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      if (!e.altKey) return (up ? pill.previousElementSibling : pill.nextElementSibling)?.querySelector('.jump').focus();
+      const sib = up ? pill.previousElementSibling : pill.nextElementSibling;
+      if (!sib) return;
+      moveNext(pill, sib, !up);
+      orderBoxesLikePills();
+      save();
+      go.focus();
+    });
+    enablePillDrag(pill, go);
+    pills.set(box, pill);
+    boxOf.set(pill, box);
+    return pill;
+  };
+
   const renderNav = () => {
     const boxes = [...list.children];
-    nav.hidden = boxes.length < 2;
-    nav.replaceChildren(...boxes.map(box => {
-      const { title, text } = read(box);
-      const b = document.createElement('button');
-      const label = document.createElement('span');
+    boxes.forEach((box, i) => {
+      const pill = pills.get(box) || makePill(box);
+      const { title, text, color } = read(box);
       const first = text.trim().split('\n')[0].slice(0, 60);
-      label.textContent = title.trim() || first || 'Untitled';
-      b.classList.toggle('untitled', !title.trim());
-      b.title = 'Jump to ' + label.textContent;
-      b.append(label);
-      b.addEventListener('click', () => jump(box));
-      return b;
-    }));
-    list.style.setProperty('--navh', (nav.hidden ? 0 : nav.offsetHeight) + 12 + 'px');
+      const label = title.trim() || first || 'Untitled';
+      const go = pill.querySelector('.jump');
+      go.firstChild.textContent = label;
+      go.title = `Jump to ${label}\nDrag (or Alt+↑ / ↓) to reorder`;
+      pill.querySelector('.dot').title = 'Colour: ' + (color || 'none');
+      pill.classList.toggle('untitled', !title.trim());
+      setColor(pill, color);
+      if (pillList.children[i] !== pill) pillList.insertBefore(pill, pillList.children[i] || null);
+    });
+    while (pillList.children.length > boxes.length) pillList.lastElementChild.remove();
   };
 
   const save = () => {
@@ -449,13 +814,16 @@
     });
   };
 
-  const make = ({ title = '', text = '' } = {}, editing = false) => {
+  const make = ({ title = '', text = '', color = '' } = {}, editing = false) => {
     const box = tpl.content.firstElementChild.cloneNode(true);
     const ta = box.querySelector('textarea');
     const titleInput = box.querySelector('.title');
     const copy = box.querySelector('.copy');
+    const colorBtn = box.querySelector('.color');
     ta.value = text;
     titleInput.value = title;
+    colorBox(box, color);
+    colorBtn.addEventListener('click', () => openPalette(colorBtn, box));
     copy.innerHTML = ICON.copy + 'Copy';
 
     ta.addEventListener('input', () => { fit(ta); save(); });
@@ -469,6 +837,7 @@
       setEditing(box, !box.classList.contains('editing')));
     box.querySelector('.del').addEventListener('click', () => {
       if (!isEmpty(read(box)) && !confirm('Delete this box?')) return;
+      if (paletteFor === box) closePalette();
       box.remove(); save();
     });
 
@@ -499,7 +868,7 @@
   // Export: download every box as a JSON file. Read-only, changes nothing.
   document.getElementById('export').addEventListener('click', () => {
     const templates = [...list.children].map(read);
-    const blob = new Blob([JSON.stringify({ app: 'paste-been', version: 2, templates }, null, 2)],
+    const blob = new Blob([JSON.stringify({ app: 'paste-been', version: 3, templates }, null, 2)],
       { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -541,58 +910,7 @@
   window.addEventListener('focus', refreshDates);
   setInterval(refreshDates, 5000);
 
-  // Selecting text by dragging upwards: the browser only scrolls once the pointer
-  // reaches the very top of the window, but the jump bar covers that strip, so the
-  // text being selected slides out of sight behind it. Scroll up as soon as the
-  // pointer reaches the bar instead, faster the further in it goes.
-  // The highlight is stretched to follow, without waiting for the mouse to move.
-  const extendSelection = (ta, anchor, x, y) => {
-    const r = ta.getBoundingClientRect();
-    let pos = 0;
-    if (y > r.top && document.caretPositionFromPoint) {
-      nav.style.pointerEvents = 'none'; // find the text hidden behind the bar, not the bar
-      const c = document.caretPositionFromPoint(Math.min(Math.max(x, r.left + 1), r.right - 1), y);
-      nav.style.pointerEvents = '';
-      if (!c || c.offsetNode !== ta) return;
-      pos = c.offset;
-    }
-    if (pos < anchor) ta.setSelectionRange(pos, anchor, 'backward');
-    else ta.setSelectionRange(anchor, pos, 'forward');
-  };
-  document.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || e.pointerType !== 'mouse' || !e.target.matches('#list textarea')) return;
-    const ta = e.target, id = e.pointerId, startY = e.clientY;
-    let x = e.clientX, y = startY, moved = false, anchor, raf;
-    const tick = () => {
-      // By the first frame the click has placed the caret: that's where the selection is anchored
-      anchor ??= ta.selectionDirection === 'backward' ? ta.selectionEnd : ta.selectionStart;
-      const edge = nav.hidden ? 0 : nav.getBoundingClientRect().bottom + 16;
-      if (moved && y < edge) {
-        const before = scrollY;
-        scrollBy(0, -Math.ceil(Math.min(edge - y, 120) / 5));
-        if (scrollY !== before) extendSelection(ta, anchor, x, y);
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    const onMove = ev => {
-      if (ev.pointerId !== id) return;
-      x = ev.clientX; y = ev.clientY;
-      if (Math.abs(y - startY) > 4) moved = true;
-    };
-    const onEnd = ev => {
-      if (ev.pointerId !== id) return;
-      cancelAnimationFrame(raf);
-      removeEventListener('pointermove', onMove);
-      removeEventListener('pointerup', onEnd);
-      removeEventListener('pointercancel', onEnd);
-    };
-    addEventListener('pointermove', onMove);
-    addEventListener('pointerup', onEnd);
-    addEventListener('pointercancel', onEnd);
-  });
-
-  window.addEventListener('resize', () => { list.querySelectorAll('textarea').forEach(fit); renderNav(); });
+  window.addEventListener('resize', () => list.querySelectorAll('textarea').forEach(fit));
 })();
 </script>
 </body>

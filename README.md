@@ -4,7 +4,9 @@ A minimal page for storing plain-text templates and copying them with one click.
 
 - **+** adds a box
 - **Edit / Done** unlocks or locks a box, including its title
-- Give a box a **title**; the title bar at the top lists every box, so click a title to jump straight to it (untitled boxes show their first line in grey)
+- Give a box a **title**; the **Shortcuts** sidebar on the left lists every box as a pill, so click one to jump straight to it (untitled boxes show their first line in grey). On narrow screens, open it with the **Shortcuts** button at the top right
+- Drag a pill up or down to reorder your boxes (on touch screens, press and hold first). With the keyboard: ↑ / ↓ move between pills, **Alt+↑ / Alt+↓** move the selected one
+- **Colour-code** a box by clicking the dot on its pill (or **Colour** while editing it). The pill is tinted and the box gets a matching stripe
 - Drag the **⠿** handle to reorder boxes (or focus it and press ↑ / ↓)
 - **Copy** puts the box's text on the clipboard as plain text
 - Type **`{date}`** in a template and it's filled in with today's date when the box is locked and when you copy it. For a fixed layout, add a format: `{date:DD/MM/YYYY}` → 03/12/2026, `{date:D MMMM YYYY}` → 3 December 2026, `{date:dddd Do MMMM}` → Thursday 3rd December. Codes: `YYYY` `YY` `MMMM` `MMM` `MM` `M` `dddd` `ddd` `DD` `D` `Do`
