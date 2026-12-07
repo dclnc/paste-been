@@ -5,6 +5,7 @@ A minimal page for storing plain-text templates and copying them with one click.
 - **+** adds a box
 - **Edit / Done** unlocks or locks a box, including its title
 - Give a box a **title**; the **Shortcuts** sidebar on the left lists every box as a pill, so click one to jump straight to it (untitled boxes show their first line in grey). On narrow screens, open it with the **Shortcuts** button at the top right
+- Drag the sidebar's right edge to make it wider or narrower (or focus the edge and use ← / →). Double-click the edge to reset it. The width is remembered
 - Drag a pill up or down to reorder your boxes (on touch screens, press and hold first). With the keyboard: ↑ / ↓ move between pills, **Alt+↑ / Alt+↓** move the selected one
 - **Colour-code** a box by clicking the dot on its pill (or **Colour** while editing it). The pill is tinted and the box gets a matching stripe
 - Drag the **⠿** handle to reorder boxes (or focus it and press ↑ / ↓)
