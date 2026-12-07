@@ -70,7 +70,7 @@
   }
   .box button { font-size: inherit; }
   .box.editing { border-color: var(--focus); }
-  .box { position: relative; overflow: hidden; scroll-margin-top: 12px; }
+  .box { position: relative; overflow: hidden; scroll-margin: 12px 0 16px; }
   /* A coloured box gets a stripe down its left edge, matching its pill */
   .box[data-color]::before {
     content: "";
@@ -81,6 +81,9 @@
     width: 4px;
     background: var(--c);
   }
+  /* ...and an outline in the same colour. A ring on top shows it's being edited. */
+  .box[data-color] { border-color: var(--c); }
+  .box.editing[data-color] { box-shadow: 0 0 0 1px var(--c); }
   .box.flash { animation: flash 1s ease-out; }
   @keyframes flash { from { box-shadow: 0 0 0 3px var(--focus); } to { box-shadow: 0 0 0 3px transparent; } }
   .title {
@@ -208,6 +211,54 @@
     border-color: var(--muted);
     box-shadow: 0 6px 18px rgba(0, 0, 0, .15);
   }
+  /* Dividers: a line between pills, and between the boxes they separate */
+  .rule {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 22px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .rule .jump {
+    flex: 1;
+    height: 22px;
+    padding: 0 6px;
+    cursor: grab;
+  }
+  .rule .jump span {
+    flex: 1;
+    border-top: 2px solid color-mix(in srgb, var(--muted) 45%, var(--line));
+    border-radius: 1px;
+  }
+  .rule .jump:hover span, .rule .jump:focus-visible span { border-color: var(--muted); }
+  .rule .jump:hover { background: transparent; }
+  .rule .x {
+    width: 22px;
+    height: 22px;
+    justify-content: center;
+    padding: 0;
+    opacity: 0;
+  }
+  .rule .x svg { width: 12px; height: 12px; }
+  .rule:hover .x, .rule:focus-within .x { opacity: 1; }
+  .rule .x:hover { color: var(--danger); }
+  @media (hover: none) { .rule .x { opacity: 1; } }
+  .rule.dragging { position: relative; z-index: 1; }
+  #addRule {
+    flex: none;
+    align-self: flex-start;
+    height: 26px;
+    margin: 8px 16px 0;
+    font-size: 12px;
+  }
+  #addRule svg { width: 12px; height: 12px; }
+  .divider {
+    margin: 10px 2px 24px;
+    border-top: 2px solid var(--line);
+  }
+
   /* A colour swatch: a filled circle, or a dashed ring for "no colour" */
   .swatch {
     flex: none;
@@ -393,7 +444,8 @@
     gap: 4px;
     padding: 4px 8px 8px;
   }
-  .bar .spacer { flex: 1; }
+  .bar { flex-wrap: wrap; }
+  .bar .copy.code { margin-left: auto; }
   #list { position: relative; }
   .grip {
     padding: 0 6px;
@@ -427,7 +479,7 @@
   .del, .color { display: none; }
   .box.editing .del, .box.editing .color { display: inline-flex; }
   .del:hover { color: var(--danger); }
-  .copy { color: var(--text); }
+  .copy.rich { color: var(--text); }
   .copy.done { color: var(--ok); }
   #add {
     width: 100%;
@@ -459,7 +511,11 @@
 <nav id="nav" aria-label="Shortcuts">
   <h2>Shortcuts</h2>
   <div id="pills"></div>
-  <p class="hint">Drag a pill to reorder your boxes. Click its dot to pick a colour.</p>
+  <button id="addRule" title="Add a divider at the end of the list, then drag it into place">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+    Divider
+  </button>
+  <p class="hint">Drag a pill or divider to reorder. Click a pill's dot to pick a colour.</p>
   <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"
        title="Drag to resize (double-click to reset)" tabindex="0"></div>
 </nav>
@@ -504,8 +560,8 @@
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>
         Delete
       </button>
-      <span class="spacer"></span>
-      <button class="copy"></button>
+      <button class="copy code" title="Copy the Markdown as typed"></button>
+      <button class="copy rich" title="Copy the formatted text"></button>
     </div>
   </div>
 </template>
@@ -523,6 +579,7 @@
   const ICON = {
     locked: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
     editing: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>',
+    code: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/></svg>',
     copy: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1H4a1.5 1.5 0 0 0-1.5 1.5V9a1 1 0 0 0 1 1h.5"/></svg>',
     check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>'
   };
@@ -531,17 +588,19 @@
   const palette = document.getElementById('palette');
   const COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
 
-  // A template is { title, text, color }. Older saves and exports stored plain strings,
-  // or { title, text } with no colour.
+  // A template is { title, text, color }, and a divider between them is { divider: true }.
+  // Older saves and exports stored plain strings, or { title, text } with no colour.
   const norm = t => typeof t === 'string' ? { title: '', text: t, color: '' }
+    : t.divider === true ? { divider: true }
     : { title: String(t.title ?? ''), text: String(t.text ?? ''), color: COLORS.includes(t.color) ? t.color : '' };
-  const valid = t => typeof t === 'string' ||
-    (t && typeof t === 'object' && ['title', 'text', 'color'].every(k => t[k] == null || typeof t[k] === 'string'));
+  const valid = t => typeof t === 'string' || (t && typeof t === 'object' && (t.divider === true ||
+    ['title', 'text', 'color'].every(k => t[k] == null || typeof t[k] === 'string')));
   const setColor = (el, color) => {
     if (color) el.dataset.color = color;
     else delete el.dataset.color;
   };
-  const read = b => ({
+  const isDivider = el => el.classList.contains('divider');
+  const read = b => isDivider(b) ? { divider: true } : ({
     title: b.querySelector('.title').value,
     text: b.querySelector('textarea').value,
     color: b.dataset.color || ''
@@ -583,7 +642,7 @@
     return text.replace(/\{(date|time)(?::([^{}]*))?\}/gi, (_, kind, f) =>
       (kind.toLowerCase() === 'date' ? formatDate : formatTime)(now, f && f.trim()));
   };
-  const isEmpty = t => !t.title.trim() && !t.text.trim();
+  const isEmpty = t => !t.divider && !t.title.trim() && !t.text.trim();
 
   // Markdown, turned into HTML by marked and cleaned by DOMPurify. If they couldn't load
   // (offline, say), the text is shown as it is.
@@ -776,9 +835,13 @@
   toggle.addEventListener('click', () => setNavOpen(!document.body.classList.contains('nav-open')));
   document.getElementById('scrim').addEventListener('click', () => setNavOpen(false));
 
+  // Scroll so the bottom of the box, with its Copy buttons, is in view.
+  // A divider is brought to the top instead, as the start of its section.
   const jump = box => {
     if (narrow.matches) setNavOpen(false);
-    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const isBox = box.classList.contains('box');
+    box.scrollIntoView({ behavior: 'smooth', block: isBox ? 'end' : 'start' });
+    if (!isBox) return;
     box.classList.remove('flash');
     box.offsetHeight;
     box.classList.add('flash');
@@ -921,15 +984,10 @@
     });
   };
 
-  const makePill = box => {
-    const pill = document.createElement('div');
-    pill.className = 'pill';
-    pill.innerHTML = '<button class="dot" aria-haspopup="menu"><span class="swatch"></span></button>' +
-      '<button class="jump"><span></span></button>';
-    const dot = pill.querySelector('.dot'), go = pill.querySelector('.jump');
-    dot.addEventListener('click', () => openPalette(dot, box));
-    go.addEventListener('click', () => { if (!pill.dragged) jump(box); });
-    // ↑ / ↓ move between pills; Alt+↑ / Alt+↓ move the pill (and its box)
+  // Shared by pills and divider lines: ↑ / ↓ move between them; Alt+↑ / Alt+↓ move this one
+  // (and its box or divider); dragging moves it too
+  const wirePill = (pill, box) => {
+    const go = pill.querySelector('.jump');
     go.addEventListener('keydown', e => {
       const up = e.key === 'ArrowUp';
       if (!up && e.key !== 'ArrowDown') return;
@@ -945,12 +1003,52 @@
     enablePillDrag(pill, go);
     pills.set(box, pill);
     boxOf.set(pill, box);
+  };
+
+  const makePill = box => {
+    const pill = document.createElement('div');
+    pill.className = 'pill';
+    pill.innerHTML = '<button class="dot" aria-haspopup="menu"><span class="swatch"></span></button>' +
+      '<button class="jump"><span></span></button>';
+    const dot = pill.querySelector('.dot'), go = pill.querySelector('.jump');
+    dot.addEventListener('click', () => openPalette(dot, box));
+    go.addEventListener('click', () => { if (!pill.dragged) jump(box); });
+    wirePill(pill, box);
     return pill;
+  };
+
+  // A divider's sidebar line: drag it (or Alt+↑ / ↓) to move it, × or Delete to remove it
+  const makeRule = div => {
+    const rule = document.createElement('div');
+    rule.className = 'rule';
+    rule.innerHTML = '<button class="jump" aria-label="Divider" title="Divider\nDrag (or Alt+↑ / ↓) to move, Delete to remove"><span></span></button>' +
+      '<button class="x" aria-label="Remove divider" title="Remove divider" tabindex="-1">' +
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>';
+    const go = rule.querySelector('.jump');
+    const remove = () => {
+      const next = rule.nextElementSibling || rule.previousElementSibling;
+      const hadFocus = rule.contains(document.activeElement);
+      div.remove();
+      save();
+      if (hadFocus) next?.querySelector('.jump').focus();
+    };
+    rule.querySelector('.x').addEventListener('click', remove);
+    go.addEventListener('click', () => { if (!rule.dragged) jump(div); });
+    go.addEventListener('keydown', e => {
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); }
+    });
+    wirePill(rule, div);
+    return rule;
   };
 
   const renderNav = () => {
     const boxes = [...list.children];
     boxes.forEach((box, i) => {
+      if (isDivider(box)) {
+        const rule = pills.get(box) || makeRule(box);
+        if (pillList.children[i] !== rule) pillList.insertBefore(rule, pillList.children[i] || null);
+        return;
+      }
       const pill = pills.get(box) || makePill(box);
       const { title, text, color } = read(box);
       const first = (text.split('\n').map(plainLine).find(Boolean) || '').slice(0, 60);
@@ -993,9 +1091,9 @@
 
   // Formatted text is copied as HTML, so it pastes with its formatting into email and
   // documents, and as its markdown for places that only take plain text.
-  // Text with no formatting is copied as plain text only.
-  const copyText = async text => {
-    const html = toHtml(text);
+  // Text with no formatting, or copied with `asMarkdown`, is copied as plain text only.
+  const copyText = async (text, asMarkdown = false) => {
+    const html = asMarkdown ? '' : toHtml(text);
     const rich = /<(?!\/?p>|br>)/.test(html);
     try {
       if (rich && window.ClipboardItem) {
@@ -1103,13 +1201,11 @@
     const box = tpl.content.firstElementChild.cloneNode(true);
     const ta = box.querySelector('textarea');
     const titleInput = box.querySelector('.title');
-    const copy = box.querySelector('.copy');
     const colorBtn = box.querySelector('.color');
     ta.value = text;
     titleInput.value = title;
     colorBox(box, color);
     colorBtn.addEventListener('click', () => openPalette(colorBtn, box));
-    copy.innerHTML = ICON.copy + 'Copy';
 
     ta.addEventListener('input', () => { fit(ta); save(); });
     enableTools(box, ta);
@@ -1127,33 +1223,52 @@
       box.remove(); save();
     });
 
-    let timer;
-    copy.addEventListener('click', async () => {
-      const ok = await copyText(fill(read(box).text).replace(/\r\n?/g, '\n'));
-      clearTimeout(timer);
-      copy.classList.toggle('done', ok);
-      copy.innerHTML = ok ? ICON.check + 'Copied' : ICON.copy + 'Failed';
-      timer = setTimeout(() => {
-        copy.classList.remove('done');
-        copy.innerHTML = ICON.copy + 'Copy';
-      }, 1400);
-    });
+    // Copy: the formatted text. Copy code: the Markdown as typed. Both fill in {date} and {time}.
+    [['.copy.rich', ICON.copy, 'Copy', false], ['.copy.code', ICON.code, 'Copy code', true]]
+      .forEach(([sel, icon, label, asMarkdown]) => {
+        const btn = box.querySelector(sel);
+        let timer;
+        const idle = () => { btn.classList.remove('done'); btn.innerHTML = icon + label; };
+        idle();
+        btn.addEventListener('click', async () => {
+          const ok = await copyText(fill(read(box).text).replace(/\r\n?/g, '\n'), asMarkdown);
+          clearTimeout(timer);
+          btn.classList.toggle('done', ok);
+          btn.innerHTML = ok ? ICON.check + 'Copied' : icon + 'Failed';
+          timer = setTimeout(idle, 1400);
+        });
+      });
 
     list.appendChild(box);
     setEditing(box, editing);
     return box;
   };
 
+  const makeDivider = () => {
+    const div = document.createElement('div');
+    div.className = 'divider';
+    div.setAttribute('role', 'separator');
+    list.appendChild(div);
+    return div;
+  };
+  const add = t => t.divider ? makeDivider() : make(t, false);
+
   const saved = load();
-  saved.forEach(t => make(t, false));
+  saved.forEach(add);
   if (!saved.length) make({}, true);
   renderNav();
 
   document.getElementById('add').addEventListener('click', () => { make({}, true); save(); });
+  // A new divider goes at the end; drag it into place in the sidebar
+  document.getElementById('addRule').addEventListener('click', () => {
+    const rule = (makeDivider(), save(), pillList.lastElementChild);
+    rule.querySelector('.jump').focus();
+    rule.scrollIntoView({ block: 'nearest' });
+  });
   // Export: download every box as a JSON file. Read-only, changes nothing.
   document.getElementById('export').addEventListener('click', () => {
     const templates = [...list.children].map(read);
-    const blob = new Blob([JSON.stringify({ app: 'paste-been', version: 3, templates }, null, 2)],
+    const blob = new Blob([JSON.stringify({ app: 'paste-been', version: 4, templates }, null, 2)],
       { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1180,14 +1295,12 @@
     }
     // Drop an untouched empty box so imports don't sit below a blank one
     [...list.children].forEach(b => { if (isEmpty(read(b))) b.remove(); });
-    templates.map(norm).filter(t => !isEmpty(t)).forEach(t => make(t, false));
+    templates.map(norm).filter(t => !isEmpty(t)).forEach(add);
     save();
   });
 
   // Keep the shown dates and times current while the page stays open
-  const refreshDates = () => [...list.children].forEach(box => {
-    if (!box.classList.contains('editing')) render(box);
-  });
+  const refreshDates = () => list.querySelectorAll('.box:not(.editing)').forEach(render);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDates(); });
   window.addEventListener('focus', refreshDates);
   setInterval(refreshDates, 5000);
