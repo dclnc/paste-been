@@ -240,9 +240,38 @@
   #palette .swatch { width: 18px; height: 18px; }
   #palette button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--text); }
 
+  /* Drag the sidebar's right edge to resize it */
+  #resizer {
+    position: absolute;
+    top: 0;
+    right: -5px;
+    bottom: 0;
+    z-index: 1;
+    width: 9px;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+  #resizer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 3px;
+    background: var(--muted);
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  #resizer:hover::after, #resizer:focus-visible::after, body.resizing #resizer::after { opacity: 1; }
+  body.resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
+
   #navToggle, #scrim { display: none; }
   @media (min-width: 860px) {
     body { padding-left: var(--sbw); }
+  }
+  @media (max-width: 859px) {
+    #resizer { display: none; }
   }
   /* Narrow screens: the sidebar slides in from the left */
   @media (max-width: 859px) {
@@ -367,6 +396,8 @@
   <h2>Shortcuts</h2>
   <div id="pills"></div>
   <p class="hint">Drag a pill to reorder your boxes. Click its dot to pick a colour.</p>
+  <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"
+       title="Drag to resize (double-click to reset)" tabindex="0"></div>
 </nav>
 <div id="scrim"></div>
 <button id="navToggle" aria-label="Show shortcuts" aria-expanded="false">
@@ -910,7 +941,68 @@
   window.addEventListener('focus', refreshDates);
   setInterval(refreshDates, 5000);
 
-  window.addEventListener('resize', () => list.querySelectorAll('textarea').forEach(fit));
+  // Sidebar width: drag its right edge, or focus the edge and use ← / →.
+  // Double-click the edge to go back to the default. The width is remembered.
+  const SB_KEY = 'paste-been:sidebar-width', SB_DEFAULT = 240, SB_MIN = 170;
+  const resizer = document.getElementById('resizer');
+  // Leave room for the boxes: the sidebar never takes more than 480px or the window less 420px
+  const sbMax = () => Math.max(SB_MIN, Math.min(480, innerWidth - 420));
+  let sbWidth = Number(localStorage.getItem(SB_KEY)) || SB_DEFAULT;
+  const applyWidth = () => {
+    const w = Math.round(Math.min(Math.max(sbWidth, SB_MIN), sbMax()));
+    document.documentElement.style.setProperty('--sbw', w + 'px');
+    resizer.setAttribute('aria-valuenow', w);
+    resizer.setAttribute('aria-valuemin', SB_MIN);
+    resizer.setAttribute('aria-valuemax', sbMax());
+    list.querySelectorAll('textarea').forEach(fit); // text may wrap differently now
+    return w;
+  };
+  const setWidth = w => {
+    sbWidth = w;
+    sbWidth = applyWidth();
+    try { localStorage.setItem(SB_KEY, sbWidth); } catch {}
+  };
+  applyWidth();
+
+  resizer.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const id = e.pointerId, offset = e.clientX - document.getElementById('nav').offsetWidth;
+    let x = e.clientX, raf = 0;
+    closePalette();
+    document.body.classList.add('resizing');
+    const onMove = ev => {
+      if (ev.pointerId !== id) return;
+      x = ev.clientX;
+      raf ||= requestAnimationFrame(() => { raf = 0; sbWidth = x - offset; applyWidth(); });
+    };
+    const onEnd = ev => {
+      if (ev.pointerId !== id) return;
+      cancelAnimationFrame(raf);
+      removeEventListener('pointermove', onMove);
+      removeEventListener('pointerup', onEnd);
+      removeEventListener('pointercancel', onEnd);
+      document.body.classList.remove('resizing');
+      setWidth(x - offset);
+    };
+    addEventListener('pointermove', onMove);
+    addEventListener('pointerup', onEnd);
+    addEventListener('pointercancel', onEnd);
+  });
+  resizer.addEventListener('dblclick', () => setWidth(SB_DEFAULT));
+  resizer.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 48 : 16;
+    const w = Number(resizer.getAttribute('aria-valuenow'));
+    if (e.key === 'ArrowLeft') setWidth(w - step);
+    else if (e.key === 'ArrowRight') setWidth(w + step);
+    else if (e.key === 'Home') setWidth(SB_MIN);
+    else if (e.key === 'End') setWidth(sbMax());
+    else return;
+    e.preventDefault();
+  });
+
+  // A smaller window can squeeze the sidebar, but the chosen width comes back when there's room
+  window.addEventListener('resize', applyWidth);
 })();
 </script>
 </body>
