@@ -71,19 +71,8 @@
   .box button { font-size: inherit; }
   .box.editing { border-color: var(--focus); }
   .box { position: relative; overflow: hidden; scroll-margin: 12px 0 16px; }
-  /* A coloured box gets a stripe down its left edge, matching its pill */
-  .box[data-color]::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 4px;
-    background: var(--c);
-  }
-  /* ...and an outline in the same colour. A ring on top shows it's being edited. */
+  /* A coloured box gets an outline in its pill's colour */
   .box[data-color] { border-color: var(--c); }
-  .box.editing[data-color] { box-shadow: 0 0 0 1px var(--c); }
   .box.flash { animation: flash 1s ease-out; }
   @keyframes flash { from { box-shadow: 0 0 0 3px var(--focus); } to { box-shadow: 0 0 0 3px transparent; } }
   .title {
@@ -211,8 +200,9 @@
     border-color: var(--muted);
     box-shadow: 0 6px 18px rgba(0, 0, 0, .15);
   }
-  /* Dividers: a line between pills, and between the boxes they separate */
+  /* Dividers: a line between pills, as wide as they are. They only show in the sidebar. */
   .rule {
+    position: relative;
     display: flex;
     flex: none;
     align-items: center;
@@ -224,7 +214,7 @@
   .rule .jump {
     flex: 1;
     height: 22px;
-    padding: 0 6px;
+    padding: 0;
     cursor: grab;
   }
   .rule .jump span {
@@ -235,15 +225,20 @@
   .rule .jump:hover span, .rule .jump:focus-visible span { border-color: var(--muted); }
   .rule .jump:hover { background: transparent; }
   .rule .x {
+    position: absolute;
+    top: 0;
+    right: 0;
     width: 22px;
     height: 22px;
     justify-content: center;
     padding: 0;
+    border-radius: 50%;
+    background: var(--bg);
     opacity: 0;
   }
   .rule .x svg { width: 12px; height: 12px; }
   .rule:hover .x, .rule:focus-within .x { opacity: 1; }
-  .rule .x:hover { color: var(--danger); }
+  .rule .x:hover { color: var(--danger); background: var(--bg); }
   @media (hover: none) { .rule .x { opacity: 1; } }
   .rule.dragging { position: relative; z-index: 1; }
   #addRule {
@@ -254,10 +249,6 @@
     font-size: 12px;
   }
   #addRule svg { width: 12px; height: 12px; }
-  .divider {
-    margin: 10px 2px 24px;
-    border-top: 2px solid var(--line);
-  }
 
   /* A colour swatch: a filled circle, or a dashed ring for "no colour" */
   .swatch {
@@ -445,7 +436,14 @@
     padding: 4px 8px 8px;
   }
   .bar { flex-wrap: wrap; }
-  .bar .copy.code { margin-left: auto; }
+  /* Export and copy buttons stay together on the right, and wrap as a group */
+  .bar .out {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-left: auto;
+  }
   #list { position: relative; }
   .grip {
     padding: 0 6px;
@@ -560,8 +558,14 @@
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>
         Delete
       </button>
+      <span class="out">
+      <button class="download" title="Download this box as a Markdown (.md) file">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M4.8 6.8L8 10l3.2-3.2M3 11.5v1a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1"/></svg>
+        Export .md
+      </button>
       <button class="copy code" title="Copy the Markdown as typed"></button>
       <button class="copy rich" title="Copy the formatted text"></button>
+      </span>
     </div>
   </div>
 </template>
@@ -599,8 +603,7 @@
     if (color) el.dataset.color = color;
     else delete el.dataset.color;
   };
-  const isDivider = el => el.classList.contains('divider');
-  const read = b => isDivider(b) ? { divider: true } : ({
+  const read = b => ({
     title: b.querySelector('.title').value,
     text: b.querySelector('textarea').value,
     color: b.dataset.color || ''
@@ -835,13 +838,10 @@
   toggle.addEventListener('click', () => setNavOpen(!document.body.classList.contains('nav-open')));
   document.getElementById('scrim').addEventListener('click', () => setNavOpen(false));
 
-  // Scroll so the bottom of the box, with its Copy buttons, is in view.
-  // A divider is brought to the top instead, as the start of its section.
+  // Scroll so the bottom of the box, with its Copy buttons, is in view
   const jump = box => {
     if (narrow.matches) setNavOpen(false);
-    const isBox = box.classList.contains('box');
-    box.scrollIntoView({ behavior: 'smooth', block: isBox ? 'end' : 'start' });
-    if (!isBox) return;
+    box.scrollIntoView({ behavior: 'smooth', block: 'end' });
     box.classList.remove('flash');
     box.offsetHeight;
     box.classList.add('flash');
@@ -904,15 +904,19 @@
     else if (document.body.classList.contains('nav-open')) { setNavOpen(false); toggle.focus(); }
   });
 
-  // Sidebar: one pill per box, labelled by its title (or first line if untitled).
+  // Sidebar: one pill per box, labelled by its title (or first line if untitled), and the
+  // dividers between them. Dividers only exist in the sidebar, so it holds the full order.
   // Each box keeps its pill, which is updated in place so focus survives a re-render.
   const pills = new WeakMap(); // box -> pill
   const boxOf = new WeakMap(); // pill -> box
+  const isRule = el => el.classList.contains('rule');
 
   // Put the boxes in the same order as the pills
-  const orderBoxesLikePills = () => [...pillList.children].forEach((p, i) => {
+  const orderBoxesLikePills = () => [...pillList.children].filter(p => !isRule(p)).forEach((p, i) => {
     if (list.children[i] !== boxOf.get(p)) list.insertBefore(boxOf.get(p), list.children[i]);
   });
+  // Everything in order, as saved and exported: templates, and { divider: true } between them
+  const items = () => [...pillList.children].map(p => isRule(p) ? { divider: true } : read(boxOf.get(p)));
 
   const enablePillDrag = (pill, handle) => {
     // Mouse: drag once the pointer moves. Touch: press and hold first, so a swipe still scrolls.
@@ -985,8 +989,8 @@
   };
 
   // Shared by pills and divider lines: ↑ / ↓ move between them; Alt+↑ / Alt+↓ move this one
-  // (and its box or divider); dragging moves it too
-  const wirePill = (pill, box) => {
+  // (and a pill's box); dragging moves it too
+  const wirePill = pill => {
     const go = pill.querySelector('.jump');
     go.addEventListener('keydown', e => {
       const up = e.key === 'ArrowUp';
@@ -1001,8 +1005,6 @@
       go.focus();
     });
     enablePillDrag(pill, go);
-    pills.set(box, pill);
-    boxOf.set(pill, box);
   };
 
   const makePill = box => {
@@ -1013,12 +1015,14 @@
     const dot = pill.querySelector('.dot'), go = pill.querySelector('.jump');
     dot.addEventListener('click', () => openPalette(dot, box));
     go.addEventListener('click', () => { if (!pill.dragged) jump(box); });
-    wirePill(pill, box);
+    wirePill(pill);
+    pills.set(box, pill);
+    boxOf.set(pill, box);
     return pill;
   };
 
   // A divider's sidebar line: drag it (or Alt+↑ / ↓) to move it, × or Delete to remove it
-  const makeRule = div => {
+  const makeRule = () => {
     const rule = document.createElement('div');
     rule.className = 'rule';
     rule.innerHTML = '<button class="jump" aria-label="Divider" title="Divider\nDrag (or Alt+↑ / ↓) to move, Delete to remove"><span></span></button>' +
@@ -1028,27 +1032,21 @@
     const remove = () => {
       const next = rule.nextElementSibling || rule.previousElementSibling;
       const hadFocus = rule.contains(document.activeElement);
-      div.remove();
+      rule.remove();
       save();
       if (hadFocus) next?.querySelector('.jump').focus();
     };
     rule.querySelector('.x').addEventListener('click', remove);
-    go.addEventListener('click', () => { if (!rule.dragged) jump(div); });
     go.addEventListener('keydown', e => {
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); }
     });
-    wirePill(rule, div);
+    wirePill(rule);
     return rule;
   };
 
   const renderNav = () => {
     const boxes = [...list.children];
-    boxes.forEach((box, i) => {
-      if (isDivider(box)) {
-        const rule = pills.get(box) || makeRule(box);
-        if (pillList.children[i] !== rule) pillList.insertBefore(rule, pillList.children[i] || null);
-        return;
-      }
+    boxes.forEach(box => {
       const pill = pills.get(box) || makePill(box);
       const { title, text, color } = read(box);
       const first = (text.split('\n').map(plainLine).find(Boolean) || '').slice(0, 60);
@@ -1059,14 +1057,22 @@
       pill.querySelector('.dot').title = 'Colour: ' + (color || 'none');
       pill.classList.toggle('untitled', !title.trim());
       setColor(pill, color);
-      if (pillList.children[i] !== pill) pillList.insertBefore(pill, pillList.children[i] || null);
     });
-    while (pillList.children.length > boxes.length) pillList.lastElementChild.remove();
+    // Dividers keep their places; the pills fill the other places in the boxes' order,
+    // so moving a box on the page moves its pill. Pills of new boxes go at the end.
+    const kept = [...pillList.children].filter(p => isRule(p) || boxes.includes(boxOf.get(p)));
+    let n = 0;
+    const order = kept.map(p => isRule(p) ? p : pills.get(boxes[n++]));
+    while (n < boxes.length) order.push(pills.get(boxes[n++]));
+    order.forEach((p, i) => {
+      if (pillList.children[i] !== p) pillList.insertBefore(p, pillList.children[i] || null);
+    });
+    while (pillList.children.length > order.length) pillList.lastElementChild.remove();
   };
 
   const save = () => {
     renderNav();
-    try { localStorage.setItem(KEY, JSON.stringify([...list.children].map(read))); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify(items())); } catch {}
   };
 
   const fit = ta => {
@@ -1118,6 +1124,14 @@
       document.removeEventListener('copy', put);
       t.remove(); return ok;
     }
+  };
+
+  const download = (content, name, type) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: type + ';charset=utf-8' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
   // Move `box` next to `sib`, sliding `sib` smoothly into its new spot.
@@ -1239,43 +1253,38 @@
         });
       });
 
+    // Export: download the box's Markdown as a .md file named after its title,
+    // with {date} and {time} filled in as when copying
+    box.querySelector('.download').addEventListener('click', () => {
+      const { title, text } = read(box);
+      const name = title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'template';
+      download(fill(text).replace(/\r\n?/g, '\n'), name + '.md', 'text/markdown');
+    });
+
     list.appendChild(box);
     setEditing(box, editing);
     return box;
   };
 
-  const makeDivider = () => {
-    const div = document.createElement('div');
-    div.className = 'divider';
-    div.setAttribute('role', 'separator');
-    list.appendChild(div);
-    return div;
-  };
-  const add = t => t.divider ? makeDivider() : make(t, false);
+  // Add a saved or imported item at the end: a box with its pill, or a divider
+  const add = t => pillList.appendChild(t.divider ? makeRule() : makePill(make(t, false)));
 
-  const saved = load();
-  saved.forEach(add);
-  if (!saved.length) make({}, true);
+  load().forEach(add);
+  if (!list.children.length) make({}, true);
   renderNav();
 
   document.getElementById('add').addEventListener('click', () => { make({}, true); save(); });
   // A new divider goes at the end; drag it into place in the sidebar
   document.getElementById('addRule').addEventListener('click', () => {
-    const rule = (makeDivider(), save(), pillList.lastElementChild);
+    const rule = pillList.appendChild(makeRule());
+    save();
     rule.querySelector('.jump').focus();
     rule.scrollIntoView({ block: 'nearest' });
   });
   // Export: download every box as a JSON file. Read-only, changes nothing.
-  document.getElementById('export').addEventListener('click', () => {
-    const templates = [...list.children].map(read);
-    const blob = new Blob([JSON.stringify({ app: 'paste-been', version: 4, templates }, null, 2)],
-      { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'paste-been-' + new Date().toISOString().slice(0, 10) + '.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
+  document.getElementById('export').addEventListener('click', () => download(
+    JSON.stringify({ app: 'paste-been', version: 4, templates: items() }, null, 2),
+    'paste-been-' + new Date().toISOString().slice(0, 10) + '.json', 'application/json'));
 
   // Import: append templates from a file below the existing boxes. Never replaces.
   const file = document.getElementById('file');
