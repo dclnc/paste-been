@@ -1,0 +1,135 @@
+/* Two prints can briefly share the frame when a collection changes. */
+.sunrise .center .stamp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
+}
+.sunrise .center .landscape { grid-area: 1 / 1 }
+.sunrise .stamp .outgoing { z-index: 1 }
+.sunrise .stamp::after { z-index: 2; pointer-events: none }
+.sunrise .copy.copied { color: #48603e; background: #e7efdc }
+.sunrise .primary.copied { background: #526644 }
+.sunrise #viewer [data-do="copy"] { min-width: 110px }
+.sunrise .copied svg { stroke-width: 2.4 }
+.sunrise .result:has(.copied) .category { color: #48603e; font-size: 0 }
+.sunrise .result:has(.copied) .category::after { content: 'Copied'; font-size: 13px; font-weight: 550 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sunrise {
+    --settle: cubic-bezier(.2,.75,.25,1);
+  }
+
+  /* One short opening sequence. The printed landscape comes to rest. */
+  .sunrise .center > .stamp { animation: paper-enter 560ms var(--settle) }
+  .sunrise .center h1 { animation: paper-enter 440ms 55ms var(--settle) backwards }
+  .sunrise .center .search { animation: paper-enter 400ms 95ms var(--settle) backwards }
+  .sunrise .matches { animation: paper-enter 420ms 135ms var(--settle) backwards }
+  .sunrise .sun { animation: daybreak 1800ms var(--settle) }
+  .sunrise .rays {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: sunlight 2100ms var(--settle);
+  }
+  .sunrise .flock { animation: glide 3600ms var(--settle) }
+  .sunrise .flock path {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: wingbeat 850ms ease-in-out 2;
+  }
+  .sunrise .flock path:nth-child(even) { animation-delay: 210ms }
+  .sunrise .flock path:nth-child(3) { animation-delay: 390ms }
+  .sunrise .ridge-2 { animation: hillside 940ms var(--settle) }
+  .sunrise .ridge-3 { animation: hillside 680ms var(--settle) }
+  .sunrise .reflections { animation: ripple 2800ms ease-out }
+
+  /* Keep pointer targets stationary while icons and highlights respond. */
+  .sunrise .focus .search { transition: border-color 170ms, box-shadow 200ms }
+  .sunrise .search > svg, .sunrise nav button svg, .sunrise .badge,
+  .sunrise .matches header svg, .sunrise .new svg, .sunrise .copy svg {
+    transition: transform 230ms var(--settle), color 160ms;
+  }
+  .sunrise .search:focus-within > svg { transform: scale(1.07) rotate(-8deg) }
+  .sunrise .result { transition: background-color 150ms }
+  .sunrise .result .title { transition: color 150ms }
+  .sunrise .result.arriving {
+    animation: ink-in 200ms var(--delay) var(--settle) backwards;
+  }
+  .sunrise .primary { transition: background-color 180ms, box-shadow 200ms, transform 150ms, filter 180ms }
+  .sunrise .copied svg path {
+    stroke-dasharray: 26;
+    animation: draw-check 330ms ease-out;
+  }
+  .sunrise .result:has(.copied) .category::after {
+    display: inline-block;
+    animation: ink-in 190ms var(--settle);
+  }
+  .sunrise [data-do="star"].just-starred svg { animation: mark-star 320ms var(--settle) }
+  .sunrise #notice { transition: opacity 160ms, transform 240ms var(--settle) }
+
+  /* Native dialogs keep their keyboard and focus behaviour during transitions. */
+  .sunrise dialog {
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
+    transition: opacity 140ms, transform 160ms var(--settle),
+                display 160ms allow-discrete, overlay 160ms allow-discrete;
+  }
+  .sunrise dialog[open] {
+    opacity: 1;
+    transform: none;
+    transition-duration: 170ms, 240ms, 240ms, 240ms;
+  }
+  .sunrise dialog::backdrop {
+    opacity: 0;
+    transition: opacity 160ms, display 160ms allow-discrete, overlay 160ms allow-discrete;
+  }
+  .sunrise dialog[open]::backdrop { opacity: 1 }
+  .sunrise dialog:not([open]), .sunrise dialog:not([open])::backdrop { pointer-events: none }
+  @starting-style {
+    .sunrise dialog[open] { opacity: 0; transform: translateY(13px) scale(.98) }
+    .sunrise dialog[open]::backdrop { opacity: 0 }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .sunrise nav button:hover svg { transform: translateX(2px) }
+  .sunrise .result:hover .badge { transform: scale(1.06) rotate(-4deg) }
+  .sunrise .copy:not(.copied):hover svg { transform: translateY(-1px) scale(1.08) }
+  .sunrise .matches header button:hover svg { transform: translateX(3px) }
+  .sunrise .primary:hover { box-shadow: 0 5px 13px #83321725 }
+  .sunrise .new:hover svg { transform: rotate(90deg) }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 760px) {
+  .sunrise .focus aside {
+    transform: translateX(-100%);
+    transition: transform 230ms var(--settle), display 230ms allow-discrete;
+  }
+  .sunrise .drawer aside { transform: none }
+  .sunrise .scrim { opacity: 0; transition: opacity 190ms, display 190ms allow-discrete }
+  .sunrise .drawer .scrim { opacity: 1 }
+  .sunrise body:not(.drawer) :is(aside,.scrim) { pointer-events: none }
+  @starting-style {
+    .sunrise .drawer aside { transform: translateX(-100%) }
+    .sunrise .drawer .scrim { opacity: 0 }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sunrise *, .sunrise *::backdrop { animation: none !important; transition: none !important }
+  .sunrise button:active { transform: none }
+}
+
+@keyframes paper-enter { from { opacity: 0; transform: translateY(9px) } }
+@keyframes ink-in { from { opacity: .45; transform: translateY(4px) } }
+@keyframes daybreak { from { transform: translateY(38px) } }
+@keyframes sunlight { from { opacity: 0; transform: scale(.62) } }
+@keyframes glide { from { transform: translate(-32px, 8px) } }
+@keyframes wingbeat { 45% { transform: scaleY(.38) } }
+@keyframes hillside { from { transform: translateY(9px) } }
+@keyframes ripple { from { opacity: .3; transform: translateX(-12px) } }
+@keyframes draw-check { from { stroke-dashoffset: 26 } to { stroke-dashoffset: 0 } }
+@keyframes mark-star {
+  0% { transform: scale(.75) rotate(-15deg) }
+  45% { transform: scale(1.24) rotate(6deg) }
+  100% { transform: none }
+}
