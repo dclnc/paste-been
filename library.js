@@ -2,7 +2,57 @@
 // belong to the current page only. Two identical templates are distinct rows.
 const LIBRARY_KEY = 'paste-been:v1';
 const BACKUP_KEY = 'paste-been:before-sunrise';
-const collections = ['Email', 'Meetings', 'Development', 'Personal'];
+const COLLECTION_KEY = 'paste-been:collections:v1';
+const defaultCollections = [
+  {name:'Email', icon:'mail', theme:0},
+  {name:'Meetings', icon:'calendar-days', theme:1},
+  {name:'Development', icon:'code-xml', theme:2},
+  {name:'Personal', icon:'user', theme:3}
+];
+const collectionIcons = {
+  folder:'Folder', mail:'Email', 'calendar-days':'Calendar', 'code-xml':'Code',
+  user:'Person', 'message-circle':'Chat', 'notebook-text':'Notes', plane:'Travel',
+  terminal:'Terminal', send:'Send', palette:'Art', 'file-text':'Document'
+};
+const collectionKey = name => name.normalize('NFC').toLowerCase();
+function validateName(value) {
+  const name=typeof value==='string' ? value.trim() : '';
+  if(!name || name.length>60 || /[\u0000-\u001f]/.test(name)) throw new Error('Enter a collection name of 1 to 60 characters.');
+  return name;
+}
+function readCollections(entries) {
+  if(!Array.isArray(entries)) throw new Error('Expected a collection list.');
+  const seen=new Set();
+  return entries.map(entry=>{
+    const name=validateName(entry?.name), key=collectionKey(name);
+    if(seen.has(key)) throw new Error('A collection with that name already exists.');
+    seen.add(key);
+    if(!Object.hasOwn(collectionIcons,entry.icon) || ![0,1,2,3].includes(entry.theme)) {
+      throw new Error('Invalid collection appearance.');
+    }
+    return {name,icon:entry.icon,theme:entry.theme};
+  });
+}
+
+// Older backups contain only names on the templates. Recover their collections,
+// and keep local names and styles when merging a backup into an existing library.
+function mergeCollections(base, incoming, templates) {
+  const groups=new Map(base.map(group=>[collectionKey(group.name),group]));
+  for(const group of incoming) {
+    const key=collectionKey(group.name);
+    if(!groups.has(key)) groups.set(key,group);
+  }
+  for(const item of templates) {
+    if(!item.collection) continue;
+    const key=collectionKey(item.collection);
+    if(!groups.has(key)) {
+      const preset=defaultCollections.find(g=>collectionKey(g.name)===key);
+      groups.set(key,preset || {name:item.collection,icon:'folder',theme:0});
+    }
+    item.collection=groups.get(key).name;
+  }
+  return [...groups.values()];
+}
 const colours = {
   red: '#af382e', orange: '#b34e17', yellow: '#916211', green: '#46713c',
   teal: '#217570', blue: '#36639b', purple: '#734694', pink: '#a23866', grey: '#615f60'
@@ -19,7 +69,7 @@ function readItems(value) {
       throw new Error('Unrecognised template. No entries were replaced.');
     }
     const item = {title: entry.title ?? '', text: entry.text ?? '', color: entry.color ?? ''};
-    if (collections.includes(entry.collection)) item.collection = entry.collection;
+    if (entry.collection) item.collection = validateName(entry.collection);
     if (entry.star === true) item.star = true;
     for (const key of ['uses','last']) {
       if (Number.isSafeInteger(entry[key]) && entry[key] > 0) item[key] = entry[key];
@@ -30,15 +80,16 @@ function readItems(value) {
 
 function parseBackup(text) {
   const value = JSON.parse(text.replace(/^\uFEFF/, ''));
-  if (Array.isArray(value)) return readItems(value);
-  if (!value || (value.app != null && value.app !== 'paste-been') || value.version > 5) {
+  if (Array.isArray(value)) return {templates:readItems(value)};
+  if (!value || (value.app != null && value.app !== 'paste-been') || value.version > 6) {
     throw new Error('Unsupported backup format.');
   }
-  return readItems(value.templates);
+  return {templates:readItems(value.templates), collections:value.version===6?readCollections(value.collections):undefined};
 }
 
 function openLibrary(getStorage) {
   let storage, raw, backup, error = '', items = [], serial = 0;
+  let collectionRaw, groups=[];
   const identify = item => ({...item, id: ++serial});
   const records = rows => rows.map(({id, ...item}) => item);
   try {
@@ -46,6 +97,8 @@ function openLibrary(getStorage) {
     raw = storage.getItem(LIBRARY_KEY);
     backup = storage.getItem(BACKUP_KEY);
     if (raw !== null) items = readItems(JSON.parse(raw)).map(identify);
+    collectionRaw=storage.getItem(COLLECTION_KEY);
+    groups=mergeCollections(collectionRaw===null?defaultCollections:readCollections(JSON.parse(collectionRaw)),[],items);
   } catch {
     error = typeof raw === 'string'
       ? 'The saved library could not be read. Download the original data before trying to repair it. Nothing was overwritten.'
@@ -54,28 +107,68 @@ function openLibrary(getStorage) {
 
   // Publish the next state only after both writes succeed. A full disk, a
   // blocked storage API or a newer edit in another tab must not lose a draft.
-  function commit(next) {
+  function commit(next, nextGroups=groups) {
     if (error) throw new Error(error);
-    if (storage.getItem(LIBRARY_KEY) !== raw) {
+    if (storage.getItem(LIBRARY_KEY) !== raw || storage.getItem(COLLECTION_KEY)!==collectionRaw) {
       throw new Error('Your library changed in another tab. Keep a copy of any unsaved edits, then reload.');
     }
-    if (raw !== null && backup === null) {
+    if (next!==items && raw !== null && backup === null) {
       storage.setItem(BACKUP_KEY, raw);
       backup = raw;
     }
-    const encoded = JSON.stringify(records(next));
-    storage.setItem(LIBRARY_KEY, encoded);
+    const encoded = next===items ? raw : JSON.stringify(records(next));
+    const catalog = nextGroups===groups ? collectionRaw : JSON.stringify(nextGroups);
+    // Save collection metadata first. If the template write fails, undo the
+    // metadata change. Never remove a template when removing a collection.
+    if(catalog!==collectionRaw) storage.setItem(COLLECTION_KEY,catalog);
+    try {
+      if(encoded!==raw) storage.setItem(LIBRARY_KEY,encoded);
+    } catch(err) {
+      if(catalog!==collectionRaw) {
+        if(collectionRaw===null) storage.removeItem(COLLECTION_KEY);
+        else storage.setItem(COLLECTION_KEY,collectionRaw);
+      }
+      throw err;
+    }
+    groups=nextGroups;
+    collectionRaw=catalog;
     raw = encoded;
     items = next;
   }
 
   return {
     get items() { return items; },
+    get collections() { return groups; },
     get error() { return error; },
     get raw() { return raw; },
     get backup() { return backup; },
     exportJSON() {
-      return JSON.stringify({app: 'paste-been', version: 5, templates: records(items)}, null, 2);
+      return JSON.stringify({app: 'paste-been', version: 6, collections:groups, templates: records(items)}, null, 2);
+    },
+    importBackup({templates,collections}) {
+      const rows=templates.map(identify);
+      const fresh=!items.length && collectionRaw===null && collections;
+      const catalog=mergeCollections(fresh?[]:groups,collections||[],rows);
+      commit(items.concat(rows),catalog);
+      return rows[0];
+    },
+    saveCollection(previous,values) {
+      if(previous && !groups.includes(previous)) throw new Error('Reopen the collection before editing.');
+      const catalog=readCollections(previous?groups.map(g=>g===previous?values:g):groups.concat(values));
+      const saved=catalog[previous?groups.indexOf(previous):catalog.length-1];
+      const rename=previous && previous.name!==saved.name;
+      const next=rename?items.map(t=>t.collection===previous.name?{...t,collection:saved.name}:t):items;
+      commit(next,catalog);
+      return saved;
+    },
+    deleteCollection(group) {
+      if(!groups.includes(group)) throw new Error('Collection not found.');
+      const next=items.map(t=>{
+        if(t.collection!==group.name) return t;
+        const {collection,...unfiled}=t;
+        return unfiled;
+      });
+      commit(next,groups.filter(g=>g!==group));
     },
     append(entries) {
       const rows = entries.map(identify);

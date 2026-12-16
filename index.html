@@ -4,8 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#f3f0e9">
+<meta name="apple-mobile-web-app-title" content="Paste Been">
 <title>Paste Been</title>
 <link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="motion.css">
 </head>
@@ -28,6 +32,7 @@
   </form>
 </dialog>
 <dialog id="help" aria-label="Library and help"></dialog>
+<dialog id="group-dialog" aria-labelledby="group-heading"></dialog>
 <input type="file" id="file" accept="application/json,.json" hidden>
 <div id="notice" role="status"></div>
 <script src="assets/marked.umd.js"></script>
@@ -38,5 +43,6 @@
 <script src="library.js"></script>
 <script src="views.js"></script>
 <script src="app.js"></script>
+<script src="install.js"></script>
 </body>
 </html>

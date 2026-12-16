@@ -316,3 +316,55 @@ aside footer button:first-child{padding-inline:2px}
   .start{padding:30px 12px}
   .drawer{overflow:hidden}
 }
+
+/* Collection controls */
+.sunrise .focus aside h4{display:flex;align-items:center;justify-content:space-between;margin:20px 6px 5px 15px;padding-top:12px}
+aside h4 button:hover,#groups .group-edit:hover{color:var(--accent)}
+.group-row{display:flex;align-items:center;gap:2px;min-width:0}
+.group-row [data-do=group]{flex:1;min-width:0}
+.group-row span,.result .category,#viewer .category{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-row small{flex:none}
+#groups .group-edit{padding:9px 7px;color:var(--muted);border-radius:50%}
+.group-edit svg{width:15px;height:15px}
+@media(hover:hover) and (min-width:761px) {
+  .group-row:not(:hover,:focus-within) .group-edit{opacity:.48}
+}
+.result .category{max-width:35%;flex-shrink:0}
+.matches h3{overflow-wrap:anywhere;min-width:0}
+.install-slot{margin-top:auto;padding-top:18px}
+.install-slot button{padding:10px 14px;width:100%;justify-content:flex-start;font-size:14px;color:var(--accent)}
+aside footer{margin-top:6px}
+#install-info{margin:20px 0}
+#install-info button{margin-top:12px}
+#group-dialog{width:min(510px,94vw)}
+#group-form .name-field,#group-form legend{font-size:13px;font-weight:600;color:var(--muted)}
+#group-form .name-field input{
+  display:block;margin-top:6px;font:500 18px DM,sans-serif;letter-spacing:-.02em;
+  border:1px solid var(--edge);padding:11px 13px;border-radius:11px;color:var(--fg)
+}
+#group-form .name-field input:focus{border-color:var(--accent)}
+#group-form fieldset{display:grid;border:none;min-width:0;padding:0;margin:21px 0 0;gap:8px}
+#group-form legend{padding:0;margin-bottom:10px}
+.symbols{grid-template-columns:repeat(6,1fr)}
+.themes{grid-template-columns:repeat(4,minmax(0,1fr))}
+#group-form fieldset label{
+  display:grid;place-items:center;min-width:0;position:relative;overflow:hidden;
+  border-radius:11px;cursor:pointer;border:1px solid var(--edge);color:var(--muted);
+  font-weight:550;font-size:13px
+}
+.symbols label{height:43px}
+#group-form input[type=radio]{position:absolute;inset:0;opacity:0;margin:0;height:100%;cursor:pointer;z-index:1}
+#group-form fieldset label:hover{background:var(--tint)}
+#group-form label:has(input:checked){background:#b544240d;border-color:var(--tone,var(--accent));color:var(--tone,var(--accent));box-shadow:inset 0 0 0 1px currentColor}
+#group-form label:has(input[type=radio]:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.themes .landscape{width:168%;margin-left:42%;max-width:none}
+.themes span{padding:8px 0}
+#group-error:not(:empty){margin-top:15px;color:var(--accent)}
+[data-do=delete-group]{color:var(--accent)}
+@media(max-width:440px){
+  #group-form fieldset{gap:6px}
+  #group-form footer{gap:4px}
+  #group-form .primary{font-size:13px;padding-inline:10px}
+  [data-do=delete-group]{font-size:0;gap:0}
+  .themes label span{font-size:11px}
+}

@@ -28,9 +28,10 @@ function change(action,copied=false) {
 }
 function filtered() {
   const term=query.trim().toLowerCase();
+  const group=activeGroup();
   const list=library.items.filter(t=>{
     if(t.divider || (filter==='Starred' && !t.star) || (filter==='Recent' && !t.last)) return false;
-    if(collections.includes(filter) && t.collection!==filter) return false;
+    if(group && t.collection!==group.name) return false;
     return !term || [t.title,t.text,t.collection].join(' ').toLowerCase().includes(term);
   });
   if(filter==='Recent') list.sort((a,b)=>b.last-a.last);
@@ -58,7 +59,7 @@ function refreshMatches(list,newSection=false) {
 }
 function updatePrint() {
   const stamp=$('.center .stamp');
-  const group=collections.indexOf(filter);
+  const group=activeGroup()?.theme;
   if(Number(stamp.dataset.print)===printSeed(group)) return;
   stamp.querySelector('.outgoing')?.remove();
   const previous=stamp.querySelector('.landscape');
@@ -74,13 +75,14 @@ function updatePrint() {
 function render() {
   const list=filtered();
   if(!list.some(t=>t.id===current)) current=list[0]?.id;
-  const newSection=$('aside .active')?.dataset.arg!==filter;
-  for(const button of app.querySelectorAll('nav button')) {
-    const value=button.dataset.arg;
+  const selected=$('aside .active');
+  const newSection=!selected || filterValue(selected)!==filter;
+  for(const button of app.querySelectorAll('nav [data-do=filter],nav [data-do=group]')) {
+    const value=filterValue(button);
     button.classList.toggle('active',value===filter);
     button.setAttribute('aria-pressed',String(value===filter));
     const count=button.querySelector('small');
-    if(count) count.textContent=library.items.filter(t=>!t.divider && (value==='All'||value===t.collection)).length;
+    if(count) count.textContent=library.items.filter(t=>!t.divider && (value==='All'||button.dataset.arg===t.collection)).length;
   }
   updatePrint();
   if($('#search').value!==query) $('#search').value=query;
@@ -124,7 +126,7 @@ function refreshDates() {
 function openPreview(t) {
   document.body.append($('#notice'));
   viewing={text:t.text};
-  viewer.innerHTML=`${postcard(collections.indexOf(t.collection))}
+  viewer.innerHTML=`${postcard(groupFor(t.collection)?.theme)}
     <header>${badge(t)}${category(t)}<span class="grow"></span>${star(t)}${btn('close','x','Close')}</header>
     <h2>${esc(labelFor(t))}</h2><div class="prose"></div>
     <footer>${btn('edit','pen-line','Edit',t.id,'standard',true)}${copy(t,true)}</footer>`;
@@ -146,7 +148,7 @@ function edit(t) {
   $('#editorHeading').textContent=t?'Edit template':'New template';
   fields.title.value=t?.title || '';
   fields.body.value=t?.text || '';
-  fields.group.value=t ? t.collection||'' : collections.includes(filter)?filter:'';
+  fields.group.value=t ? t.collection||'' : activeGroup()?.name||'';
   fields.color.value=t?.color||'';
   $('#delete').hidden=!t;
   initialDraft=draft();
@@ -159,7 +161,53 @@ editor.oncancel=e=>{
 window.addEventListener('beforeunload',e=>{
   if(dirty()) {e.preventDefault(); e.returnValue=true;}
 });
-fields.group.innerHTML='<option value="">No collection</option>'+join(collections,g=>`<option>${g}</option>`);
+function updateGroups() {
+  $('#groups').innerHTML=collectionRows();
+  const options=library.collections.map(g=>new Option(g.name,g.name));
+  fields.group.replaceChildren(new Option('No collection',''),...options);
+}
+const groupDialog=$('#group-dialog');
+let editingGroup;
+function editGroup(index) {
+  if(library.error) return notify('Cannot save. Check Local library.');
+  editingGroup=index==='' || index==null ? null : library.collections[Number(index)];
+  document.body.append($('#notice'));
+  groupDialog.innerHTML=collectionPanel(editingGroup);
+  groupDialog.showModal();
+  const groupForm=$('#group-form');
+  groupForm.elements.groupName.select();
+  groupForm.onsubmit=e=>{
+    e.preventDefault();
+    const values=new FormData(groupForm);
+    const next={name:values.get('groupName'),icon:values.get('symbol'),theme:Number(values.get('theme'))};
+    const selected=editingGroup && activeGroup()===editingGroup;
+    let saved;
+    try { saved=library.saveCollection(editingGroup,next); }
+    catch(err) {
+      $('#group-error').textContent=err instanceof DOMException?'Unable to save. Check browser storage.':err.message;
+      return;
+    }
+    groupDialog.close();
+    updateGroups();
+    if(!editingGroup || selected) resetView(groupFilter(saved.name));
+    else render();
+    notify(editingGroup?'Collection updated':'Collection created');
+  };
+}
+function deleteGroup() {
+  const group=editingGroup;
+  const count=library.items.filter(t=>t.collection===group.name).length;
+  const keep=count===1?' Its template will stay in All templates.':
+    count?` Its ${count} templates will stay in All templates.`:'';
+  if(!confirm('Delete “'+group.name+'”?'+keep)) return;
+  const selected=activeGroup()===group;
+  if(!change(()=>library.deleteCollection(group))) return;
+  groupDialog.close();
+  updateGroups();
+  if(selected) resetView();
+  else render();
+  notify('Collection deleted');
+}
 fields.color.innerHTML='<option value="">Auto colour</option>'+join(Object.keys(colours),key=>`<option value="${key}">${key[0].toUpperCase()+key.slice(1)}</option>`);
 $('#delete').innerHTML=icon('trash-2');
 enableTools(editor,fields.body);
@@ -226,16 +274,17 @@ $('#file').onchange=async e=>{
   const file=e.target.files[0];
   e.target.value='';
   if(!file) return;
-  let entries;
-  try {entries=parseBackup(await file.text());}
+  let parsed;
+  try {parsed=parseBackup(await file.text());}
   catch {return alert('This is not a supported Paste Been backup. Your library is unchanged.');}
-  if(!entries.length) return notify('This backup is empty.');
+  if(!parsed.templates.length && !parsed.collections) return notify('This backup is empty.');
   let first;
-  if(!change(()=>{first=library.append(entries);})) return;
+  if(!change(()=>{first=library.importBackup(parsed);})) return;
   help.close();
+  updateGroups();
   resetView();
-  $(`[data-id="${first.id}"]`)?.scrollIntoView({block:'center'});
-  notify('Imported '+entries.filter(t=>!t.divider).length+' templates');
+  if(first) $(`[data-id="${first.id}"]`)?.scrollIntoView({block:'center'});
+  notify('Imported '+parsed.templates.filter(t=>!t.divider).length+' templates');
 };
 function focusSearch() {
   drawer(false);
@@ -269,9 +318,13 @@ document.addEventListener('click',e=>{
       if(control.closest('dialog')===editor && dirty() && !confirm('Discard unsaved changes?')) return;
       control.closest('dialog').close();break;
     case 'filter': e.preventDefault();resetView(arg);break;
+    case 'group': resetView(groupFilter(arg));break;
+    case 'edit-group': editGroup(arg);break;
+    case 'delete-group': deleteGroup();break;
     case 'clear': query='';current=null;render();focusSearch();break;
     case 'drawer': drawer(!document.body.classList.contains('drawer'));break;
-    case 'help': document.body.append($('#notice'));help.innerHTML=libraryPanel();help.showModal();break;
+    case 'help': document.body.append($('#notice'));help.innerHTML=libraryPanel();help.showModal();showInstallInfo();break;
+    case 'install': installApp();break;
     case 'import': $('#file').click();break;
     case 'export': download(library.exportJSON(),'library');break;
     case 'backup': download(library.backup,'original');break;
@@ -323,6 +376,7 @@ document.addEventListener('keydown',e=>{
 });
 
 app.innerHTML=shell();
+updateGroups();
 narrow.addEventListener('change',()=>drawer(false));
 drawer(false);
 render();

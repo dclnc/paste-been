@@ -219,3 +219,105 @@ test('editing metadata preserves line endings, Markdown and placeholder text',as
   await p.click('#editor .primary');
   assert.deepEqual(JSON.parse(await load(p)),[{...record,collection:'Email'}]);
 });
+
+test('create, edit and delete collections on mobile without changing their templates',async t=>{
+  const p=await newPage(t,{viewport:{width:390,height:800}});
+  await p.goto(fileURL);
+  const menu=()=>p.click('main [data-do=drawer]');
+  await menu();
+  await p.click('h4 [data-do=edit-group]');
+  await p.fill('[name=groupName]',' email ');
+  await p.click('#group-form .primary');
+  assert.match(await p.innerText('#group-error'),/already exists/);
+  await p.fill('[name=groupName]','Studio & "Art" <b>');
+  await p.check('[name=symbol][value=palette]');
+  await p.check('[name=theme][value="2"]');
+  await p.click('#group-form .primary');
+  assert.equal(await p.innerText('.matches h3'),'Studio & "Art" <b>');
+  assert.equal(await p.locator('.center .stamp').getAttribute('data-print'),'2');
+  await p.click('main .new');
+  assert.equal(await p.inputValue('[name=group]'),'Studio & "Art" <b>');
+  await p.fill('[name=body]','Keep **this**');
+  await p.click('#editor .primary');
+  await p.reload();
+  await menu();
+  await p.locator('[data-do=group]').last().click();
+  await menu();
+  await p.locator('.group-edit').last().click();
+  await p.fill('[name=groupName]','Recent');
+  await p.check('[name=theme][value="1"]');
+  await p.click('#group-form .primary');
+  assert.equal(await p.innerText('.result .category'),'Recent');
+  assert.equal(await p.locator('.center .stamp').getAttribute('data-print'),'1');
+  await menu();
+  await p.locator('.group-edit').last().click();
+  p.once('dialog',dialog=>dialog.dismiss());
+  await p.click('[data-do=delete-group]');
+  assert.equal(JSON.parse(await load(p))[0].collection,'Recent');
+  p.once('dialog',dialog=>dialog.accept());
+  await p.click('[data-do=delete-group]');
+  await p.reload();
+  const rows=JSON.parse(await load(p));
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].collection,undefined);
+  assert.equal(rows[0].text,'Keep **this**');
+  assert.equal(await p.locator('.group-row').count(),4);
+});
+
+test('PWA installs at the project path and opens the same library offline',async t=>{
+  const http=require('node:http');
+  const mime={html:'text/html',css:'text/css',js:'text/javascript',webmanifest:'application/manifest+json',
+    woff2:'font/woff2',png:'image/png',svg:'image/svg+xml'};
+  const server=http.createServer((req,res)=>{
+    const url=new URL(req.url,'http://localhost');
+    const file=url.pathname.slice('/paste-been/'.length)||'index.html';
+    if(!url.pathname.startsWith('/paste-been/') || !/^(assets\/)?[\w.-]+$/.test(file) ||
+       !Object.hasOwn(mime,file.split('.').at(-1)) || !fs.existsSync(path.join(root,file))) {
+      res.writeHead(404); res.end(); return;
+    }
+    res.writeHead(200,{'Content-Type':mime[file.split('.').at(-1)]});
+    fs.createReadStream(path.join(root,file)).pipe(res);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const url=`http://127.0.0.1:${server.address().port}/paste-been/`;
+  // Incognito contexts are ineligible for installation. The empty directory
+  // argument asks Playwright to create and clean up a separate temporary profile.
+  const profile=await chromium.launchPersistentContext('',{channel:process.env.CHROME_CHANNEL||'chrome',reducedMotion:'reduce'});
+  t.after(()=>profile.close());
+  const p=profile.pages()[0];
+  p.setDefaultTimeout(5000);
+  const session=await p.context().newCDPSession(p);
+  await p.goto(url);
+  await p.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+  assert.equal(await p.evaluate(async()=>(await navigator.serviceWorker.ready).scope),url);
+  const manifest=await session.send('Page.getAppManifest');
+  assert.deepEqual(manifest.errors,[]);
+  const config=JSON.parse(manifest.data);
+  for(const field of ['id','scope','start_url']) assert.equal(new URL(config[field],manifest.url).href,url);
+  assert.equal(config.display,'standalone');
+  assert.deepEqual((await session.send('Page.getInstallabilityErrors')).installabilityErrors,[]);
+  await p.evaluate(()=>{
+    const event=new Event('beforeinstallprompt',{cancelable:true});
+    event.prompt=async()=>{window.requested=true;};
+    event.userChoice=Promise.resolve({outcome:'dismissed'});
+    dispatchEvent(event);
+  });
+  await p.click('.install-slot button');
+  assert.equal(await p.evaluate(()=>window.requested),true);
+  await p.evaluate(()=>dispatchEvent(new Event('appinstalled')));
+  assert.equal(await p.locator('.install-slot button').isVisible(),false);
+  await p.click('aside .new');
+  await p.fill('[name=body]','Available offline');
+  await p.click('#editor .primary');
+  await p.context().setOffline(true);
+  await p.goto(url+'index.html?offline=1');
+  assert.equal(await p.innerText('.result .title'),'Available offline');
+  await p.click('.preview');
+  await p.click('#viewer [data-do=edit]');
+  await p.fill('[name=body]','Saved offline');
+  await p.click('#editor .primary');
+  await p.goto(url);
+  assert.equal(await p.innerText('.result .title'),'Saved offline');
+  assert.equal(await p.evaluate(()=>document.fonts.check('16px DM')),true);
+});

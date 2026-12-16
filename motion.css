@@ -25,6 +25,9 @@
   .sunrise .center .search { animation: paper-enter 400ms 95ms var(--settle) backwards }
   .sunrise .matches { animation: paper-enter 420ms 135ms var(--settle) backwards }
   .sunrise .sun { animation: daybreak 1800ms var(--settle) }
+  .sunrise .themes .landscape * { animation:none }
+  .sunrise .group-edit { transition:opacity 160ms,color 160ms,background-color 160ms }
+  .sunrise #group-form fieldset label { transition:color 150ms,background-color 150ms,border-color 150ms }
   .sunrise .rays {
     transform-origin: center;
     transform-box: fill-box;

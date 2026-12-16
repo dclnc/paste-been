@@ -3,14 +3,15 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../library.js'),'utf8');
-const {openLibrary,parseBackup,LIBRARY_KEY:key,BACKUP_KEY:backup}=
-  vm.runInThisContext('(()=>{'+source+'\nreturn {openLibrary,parseBackup,LIBRARY_KEY,BACKUP_KEY};})()');
+const {openLibrary,parseBackup,LIBRARY_KEY:key,BACKUP_KEY:backup,COLLECTION_KEY:catalog}=
+  vm.runInThisContext('(()=>{'+source+'\nreturn {openLibrary,parseBackup,LIBRARY_KEY,BACKUP_KEY,COLLECTION_KEY};})()');
 
 function mock(raw) {
   const files=new Map();
   if(raw!=null) files.set(key,raw);
   return {
     getItem(k){return files.get(k)??null;},
+    removeItem(k){files.delete(k);},
     setItem(k,v){
       if(this.full===k) throw new Error('quota');
       files.set(k,v);
@@ -25,7 +26,7 @@ test('loading and exporting old strings, objects and dividers never writes',()=>
   const lib=openLibrary(()=>store);
   assert.equal(lib.error,'');
   assert.equal(lib.items.length,old.length);
-  assert.deepEqual(parseBackup(lib.exportJSON()),parseBackup(before));
+  assert.deepEqual(parseBackup(lib.exportJSON()).templates,parseBackup(before).templates);
   assert.equal(store.getItem(key),before);
   assert.equal(store.getItem(backup),null);
 });
@@ -42,13 +43,13 @@ test('first successful change preserves an exact snapshot and every other row',(
   assert.equal(reopened.items[0].uses,2);
   assert.equal(reopened.items[0].last,100);
   assert.equal(reopened.backup,before);
-  assert.deepEqual(parseBackup(reopened.exportJSON()).slice(1,4),parseBackup(before).slice(1,4));
+  assert.deepEqual(parseBackup(reopened.exportJSON()).templates.slice(1,4),parseBackup(before).templates.slice(1,4));
 });
 test('versioned backups and bare arrays append without collisions or deduplication',()=>{
   const store=mock(before);
   const lib=openLibrary(()=>store);
   for(const version of [1,2,3,4,5]) {
-    lib.append(parseBackup(JSON.stringify({app:'paste-been',version,templates:old})));
+    lib.importBackup(parseBackup(JSON.stringify({app:'paste-been',version,templates:old})));
   }
   const count=old.length*6;
   assert.equal(lib.items.length,count);
@@ -88,4 +89,49 @@ test('a stale tab cannot overwrite another tab’s saved templates',()=>{
   first.append([{text:'another tab',color:'green',title:''}]);
   assert.throws(()=>stale.move(0,1),/another tab/);
   assert.equal(JSON.parse(store.getItem(key)).at(-1).text,'another tab');
+});
+
+test('renaming and deleting a preset keeps every template, divider, colour and usage statistic',()=>{
+  const item={title:'hello',text:'**world**',color:'blue',star:true,last:230,uses:7};
+  const initial=JSON.stringify([{...item,collection:'Email'},{divider:true},{...item,collection:'Email'}]);
+  const store=mock(initial);
+  const lib=openLibrary(()=>store);
+  const renamed=lib.saveCollection(lib.collections[0],{name:'  Receipts ',icon:'folder',theme:2});
+  assert.deepEqual(lib.collections[0],{name:'Receipts',icon:'folder',theme:2});
+  assert.equal(openLibrary(()=>store).items[2].collection,'Receipts');
+  assert.throws(()=>lib.saveCollection(null,{...renamed,name:'receipts'}),/already exists/);
+  lib.deleteCollection(renamed);
+  assert.deepEqual(JSON.parse(store.getItem(key)),[item,{divider:true},item]);
+  assert.equal(store.getItem(backup),initial);
+  assert.equal(openLibrary(()=>store).collections.length,3);
+});
+test('v6 backups restore custom styles and empty collections, or merge into an existing library',()=>{
+  const store=mock(before);
+  const lib=openLibrary(()=>store);
+  for(const group of lib.collections) lib.deleteCollection(group);
+  assert.equal(openLibrary(()=>store).collections.length,0);
+  lib.saveCollection(null,{name:'All',icon:'user',theme:1});
+  lib.saveCollection(null,{name:'Empty',icon:'plane',theme:3});
+  lib.update(lib.items[0],{collection:'All'});
+  const exported=lib.exportJSON();
+  const fresh=mock(null);
+  openLibrary(()=>fresh).importBackup(parseBackup(exported));
+  assert.equal(openLibrary(()=>fresh).exportJSON(),exported);
+  const other=openLibrary(()=>mock(before));
+  other.saveCollection(null,{name:'ALL',icon:'folder',theme:0});
+  other.importBackup(parseBackup(exported));
+  assert.equal(other.collections.length,6);
+  assert.equal(other.items[old.length].collection,'ALL');
+  assert.equal(other.collections[4].icon,'folder');
+});
+test('failed two-key edits roll back and stale tabs cannot erase collection changes',()=>{
+  const store=mock(JSON.stringify([{text:'test',collection:'Meetings'}]));
+  const lib=openLibrary(()=>store), other=openLibrary(()=>store);
+  store.full=key;
+  assert.throws(()=>lib.deleteCollection(lib.collections[1]),/quota/);
+  assert.equal(store.getItem(catalog),null);
+  assert.equal(lib.items[0].collection,'Meetings');
+  store.full=null;
+  lib.saveCollection(null,{name:'New',icon:'plane',theme:2});
+  assert.throws(()=>other.deleteCollection(other.collections[0]),/another tab/);
 });

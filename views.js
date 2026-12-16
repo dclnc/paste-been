@@ -1,5 +1,10 @@
-const groupIcons=['mail','calendar-days','code-xml','user'];
 const paperTones=['#b54424','#486976','#526644','#986327'];
+const themeNames=['Sunset','Coast','Forest','Autumn'];
+const groupFor=name=>library.collections.find(g=>g.name===name);
+// Prefix collection filters so names like "All" or "Recent" remain valid.
+const groupFilter=name=>'collection:'+name;
+const activeGroup=()=>library.collections.find(g=>groupFilter(g.name)===filter);
+const filterValue=button=>button.dataset.do==='group'?groupFilter(button.dataset.arg):button.dataset.arg;
 const join=(list,fn)=>list.map(fn).join('');
 const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${icons[name]}</svg>`;
 function btn(action,symbol,label,arg='',cls='',show=false) {
@@ -18,9 +23,9 @@ function labelFor(t) {
   return 'Untitled';
 }
 function badge(t) {
-  const group=collections.indexOf(t.collection);
-  const tone=Object.hasOwn(colours,t.color)?colours[t.color]:paperTones[group] || paperTones[0];
-  return `<span class="badge" style="--tone:${tone}">${icon(groupIcons[group] || 'file-text',19)}</span>`;
+  const group=groupFor(t.collection);
+  const tone=Object.hasOwn(colours,t.color)?colours[t.color]:paperTones[group?.theme] || paperTones[0];
+  return `<span class="badge" style="--tone:${tone}">${icon(group?.icon || 'file-text',19)}</span>`;
 }
 const category=t=>`<span class="category">${esc(t.collection || '')}</span>`;
 function tab(value,symbol,label=value,count='') {
@@ -37,14 +42,52 @@ function printArt(group) {
 function postcard(group) {
   return `<div class="stamp" data-print="${printSeed(group)}">${printArt(group)}</div>`;
 }
+function collectionRows() {
+  return join(library.collections,(g,i)=>`<div class="group-row">
+    <button data-do="group" data-arg="${esc(g.name)}" title="${esc(g.name)}">
+      ${icon(g.icon)}<span>${esc(g.name)}</span><small>0</small>
+    </button>
+    ${btn('edit-group','pen-line','Edit '+g.name,i,'group-edit')}
+  </div>`) || '<button data-do="edit-group" class="group-empty">Add a collection</button>';
+}
+function collectionPanel(group) {
+  const selected=group?.icon || 'folder', theme=group?.theme ?? library.collections.length%4;
+  return `<form id="group-form">
+    <header><strong id="group-heading">${group?'Edit collection':'New collection'}</strong>
+      <button type="button" data-do="close" aria-label="Close">${icon('x')}</button></header>
+    <label class="name-field">Name
+      <input name="groupName" value="${esc(group?.name || '')}" placeholder="Collection name" maxlength="60" autocomplete="off" required autofocus>
+    </label>
+    <fieldset class="symbols"><legend>Icon</legend>
+      ${join(Object.entries(collectionIcons),([key,label])=>`<label title="${label}">
+        <input type="radio" name="symbol" value="${key}" aria-label="${label}" ${selected===key?'checked':''}>
+        ${icon(key,21)}
+      </label>`)}
+    </fieldset>
+    <fieldset class="themes"><legend>Landscape and colour</legend>
+      ${join(themeNames,(label,i)=>`<label style="--tone:${paperTones[i]}">
+        <input type="radio" name="theme" value="${i}" ${theme===i?'checked':''}>
+        ${printArt(i)}<span>${label}</span>
+      </label>`)}
+    </fieldset>
+    <p role="alert" id="group-error"></p>
+    <footer>
+      ${group?`<button type="button" data-do="delete-group" aria-label="Delete collection" title="Delete collection">${icon('trash-2')} Delete</button>`:''}
+      <span class="grow"></span>
+      <button type="button" data-do="close">Cancel</button>
+      <button type="submit" class="primary">${group?'Save changes':'Create collection'}</button>
+    </footer>
+  </form>`;
+}
 function shell() {
   return `<button class="scrim" aria-label="Close sidebar" data-do="drawer" tabindex="-1"></button>
   <aside id="sidebar">
     <header>${brand()}${btn('drawer','x','Close sidebar','','mobile')}</header>
     ${add()}
     <nav aria-label="Library">${tab('Frequent','layers','Home')}${tab('All','library','All templates',0)}${tab('Starred','star')}${tab('Recent','history')}</nav>
-    <h4>Collections</h4>
-    <nav aria-label="Collections">${join(collections,(g,i)=>tab(g,groupIcons[i],g,0))}</nav>
+    <h4>Collections${btn('edit-group','plus','New collection')}</h4>
+    <nav aria-label="Collections" id="groups">${collectionRows()}</nav>
+    <div class="install-slot"><button data-do="install" hidden>${icon('download',16)}Install app</button></div>
     <footer>${btn('help','hard-drive','Local library','','',true)}<span class="grow"></span>${btn('help','circle-help','Help and backups')}</footer>
   </aside>
   <div id="resize" role="separator" tabindex="0" aria-label="Sidebar width" aria-orientation="vertical" aria-controls="sidebar"></div>
@@ -63,6 +106,10 @@ function shell() {
 }
 function emptyState() {
   if (library.error) return `<div class="empty" role="alert">${icon('cloud-off',32)}<p>${esc(library.error)}</p>${btn('help','hard-drive','Local library','','standard',true)}</div>`;
+  if (activeGroup() && !query) return `<div class="empty start">
+    ${icon(activeGroup().icon,30)}<h3>No templates here yet</h3>
+    <p>Create a template here or edit an existing one to move it into this collection.</p>
+    ${btn('edit','plus','New template','','primary',true)}</div>`;
   if (!library.items.length) return `<div class="empty start">
     ${icon('layers',32)}<h3>Start your library</h3>
     <p>Create a template or import a Paste Been backup.</p>
@@ -78,10 +125,10 @@ function result(t,ordered) {
     ${grip}<button class="preview" data-do="preview" data-arg="${t.id}" title="${label}">${badge(t)}<span class="title">${label}</span>${category(t)}</button>${copy(t)}</div>`;
 }
 function focusResults(list) {
-  if(library.error || !library.items.length) return `<div class="quick">${emptyState()}</div>`;
+  if(library.error || (!library.items.length && !activeGroup())) return `<div class="quick">${emptyState()}</div>`;
   const ordered=filter==='All' && !query;
   const home=list.some(t=>t.uses)?'Frequently used':'Your templates';
-  const heading=query?'Search results':filter==='All'?'All templates':filter==='Frequent'?home:filter;
+  const heading=query?'Search results':filter==='All'?'All templates':filter==='Frequent'?home:esc(activeGroup()?.name || filter);
   const action=ordered?btn('divider','plus','Divider','','',true):`<button data-do="filter" data-arg="All">View all ${icon('arrow-right',15)}</button>`;
   const rows=ordered?library.items:list;
   return `<header><h3>${heading}</h3>${action}</header>
@@ -94,6 +141,7 @@ function libraryPanel() {
   return `<header><strong>Local library</strong>${btn('close','x','Close')}</header>
     <p>${library.error?esc(library.error):'Templates are saved in this browser on this device. Export a JSON backup to move them. Import adds to your library and keeps every existing template.'}</p>
     <div class="backups">${download}${library.backup!=null?btn('backup','history','Download original snapshot','','standard',true):''}</div>
+    <div id="install-info"></div>
     <h3>Shortcuts</h3>
     <p>Press <kbd>Ctrl K</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to choose a result and <kbd>Enter</kbd> to copy. Click a title to read, star or edit it.</p>
     <p>In All templates, drag a handle or use <kbd>Alt ↑</kbd> and <kbd>Alt ↓</kbd> to move templates and dividers.</p>
