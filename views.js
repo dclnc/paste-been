@@ -6,7 +6,9 @@ const groupFilter=name=>'collection:'+name;
 const activeGroup=()=>library.collections.find(g=>groupFilter(g.name)===filter);
 const filterValue=button=>button.dataset.do==='group'?groupFilter(button.dataset.arg):button.dataset.arg;
 const join=(list,fn)=>list.map(fn).join('');
-const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${icons[name]}</svg>`;
+// Spaces alone do not count as a search.
+const searching=()=>!!query.trim();
+const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${icons[name]||''}</svg>`;
 function btn(action,symbol,label,arg='',cls='',show=false) {
   return `<button class="${cls}" data-do="${action}" data-arg="${arg}" title="${esc(label)}" aria-label="${esc(label)}">${symbol?icon(symbol):''}${show?esc(label):''}</button>`;
 }
@@ -106,7 +108,7 @@ function shell() {
 }
 function emptyState() {
   if (library.error) return `<div class="empty" role="alert">${icon('cloud-off',32)}<p>${esc(library.error)}</p>${btn('help','hard-drive','Local library','','standard',true)}</div>`;
-  if (activeGroup() && !query) return `<div class="empty start">
+  if (activeGroup() && !searching()) return `<div class="empty start">
     ${icon(activeGroup().icon,30)}<h3>No templates here yet</h3>
     <p>Create a template here or edit an existing one to move it into this collection.</p>
     ${btn('edit','plus','New template','','primary',true)}</div>`;
@@ -114,7 +116,7 @@ function emptyState() {
     ${icon('layers',32)}<h3>Start your library</h3>
     <p>Create a template or import a Paste Been backup.</p>
     <div>${btn('edit','plus','New template','','primary',true)}${btn('import','upload','Import backup','','standard',true)}</div></div>`;
-  const message=query?'No matching templates':filter==='Starred'?'No starred templates yet':filter==='Recent'?'Nothing copied yet':'No templates here yet';
+  const message=searching()?'No matching templates':filter==='Starred'?'No starred templates yet':filter==='Recent'?'Nothing copied yet':'No templates here yet';
   return `<div class="empty">${icon('inbox',28)}<h3>${message}</h3>${btn('filter','arrow-left','All templates','All','standard',true)}</div>`;
 }
 function result(t,ordered) {
@@ -126,9 +128,9 @@ function result(t,ordered) {
 }
 function focusResults(list) {
   if(library.error || (!library.items.length && !activeGroup())) return `<div class="quick">${emptyState()}</div>`;
-  const ordered=filter==='All' && !query;
+  const ordered=filter==='All' && !searching();
   const home=list.some(t=>t.uses)?'Frequently used':'Your templates';
-  const heading=query?'Search results':filter==='All'?'All templates':filter==='Frequent'?home:esc(activeGroup()?.name || filter);
+  const heading=searching()?'Search results':filter==='All'?'All templates':filter==='Frequent'?home:esc(activeGroup()?.name || filter);
   const action=ordered?btn('divider','plus','Divider','','',true):`<button data-do="filter" data-arg="All">View all ${icon('arrow-right',15)}</button>`;
   const rows=ordered?library.items:list;
   return `<header><h3>${heading}</h3>${action}</header>
@@ -141,6 +143,8 @@ function libraryPanel() {
   return `<header><strong>Local library</strong>${btn('close','x','Close')}</header>
     <p>${library.error?esc(library.error):'Templates are saved in this browser on this device. Export a JSON backup to move them. Import adds to your library and keeps every existing template.'}</p>
     <div class="backups">${download}${library.backup!=null?btn('backup','history','Download original snapshot','','standard',true):''}</div>
+    ${library.collectionError?`<p role="alert">${esc(library.collectionError)}</p>
+    <div class="backups">${btn('raw-collections','download','Download collection data','','standard',true)}${btn('reset-collections','history','Rebuild collections','','standard',true)}</div>`:''}
     <div id="install-info"></div>
     <h3>Shortcuts</h3>
     <p>Press <kbd>Ctrl K</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to choose a result and <kbd>Enter</kbd> to copy. Click a title to read, star or edit it.</p>

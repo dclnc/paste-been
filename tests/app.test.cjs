@@ -156,6 +156,99 @@ test('malformed library cannot be silently replaced with an empty list',async t=
   assert.equal(await load(p),'["partial"');
 });
 
+test('the unreadable library notice shows its icon without stray text',async t=>{
+  const p=await newPage(t);
+  await p.goto(fileURL);
+  await p.evaluate(key=>localStorage.setItem(key,'{bad'),key);
+  await p.reload();
+  assert.equal(await p.locator('.empty svg path').count()>0,true);
+  assert.doesNotMatch(await p.innerHTML('.matches'),/undefined/);
+});
+
+test('repeated Escape presses keep an unsaved draft until the user discards it',async t=>{
+  const p=await newPage(t);
+  await p.goto(fileURL);
+  const answers=[false,false,false,true];
+  p.on('dialog',dialog=>answers.shift()?dialog.accept():dialog.dismiss());
+  await p.click('aside .new');
+  await p.fill('[name=body]','Unsaved draft');
+  for(let i=0;i<3;i++) {
+    await p.keyboard.press('Escape');
+    assert.equal(await p.evaluate(()=>editor.open),true);
+  }
+  assert.equal(await p.inputValue('[name=body]'),'Unsaved draft');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(()=>editor.open),false);
+  assert.equal(answers.length,0);
+});
+
+test('spaces alone are not a search, and an empty backup imports nothing',async t=>{
+  const p=await newPage(t);
+  await p.goto(fileURL);
+  await p.evaluate(key=>localStorage.setItem(key,JSON.stringify(['1','2','3','4','5'])),key);
+  await p.reload();
+  await p.fill('#search','   ');
+  assert.equal(await p.locator('.result').count(),4);
+  assert.notEqual(await p.innerText('.matches h3'),'Search results');
+  await p.click('aside footer [data-do=help]');
+  const chooser=p.waitForEvent('filechooser');
+  await p.click('#help [data-do=import]');
+  await (await chooser).setFiles({name:'empty.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({app:'paste-been',version:6,collections:[],templates:[]}))});
+  await p.waitForFunction(()=>document.querySelector('#notice').textContent==='This backup is empty.');
+  assert.equal(JSON.parse(await load(p)).length,5);
+});
+
+test('another tab’s copies, stars and edits appear without a reload or a save error',async t=>{
+  const context=await browser.newContext({reducedMotion:'reduce'});
+  t.after(()=>context.close());
+  const errors=[], alerts=[];
+  await context.addInitScript(()=>{
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text,write:async()=>{}}});
+  });
+  const [a,b]=[await context.newPage(),await context.newPage()];
+  for(const p of [a,b]) {
+    p.setDefaultTimeout(4000);
+    p.on('pageerror',e=>errors.push(e.message));
+    p.on('dialog',dialog=>{alerts.push(dialog.message());dialog.dismiss();});
+  }
+  await a.goto(fileURL);
+  await a.evaluate(key=>localStorage.setItem(key,JSON.stringify([{title:'One',text:'1'},{title:'Two',text:'2'}])),key);
+  await a.reload();
+  await b.goto(fileURL);
+  await a.click('.result:has-text("One") .preview');
+  await b.click('.result:has-text("One") .copy');
+  await b.click('.result:has-text("One") .preview');
+  await b.click('#viewer [data-do=star]');
+  await a.waitForFunction(()=>document.querySelector('#viewer [data-do=star]').classList.contains('lit'));
+  await a.click('#viewer [data-do=copy]');
+  await a.waitForFunction(()=>window.copied==='1');
+  await a.keyboard.press('Escape');
+  await b.keyboard.press('Escape');
+  await b.click('aside .new');
+  await b.fill('[name=body]','Three');
+  await b.click('#editor .primary');
+  await a.click('nav [data-arg=All]');
+  assert.deepEqual(await a.locator('.result .title').allInnerTexts(),['One','Two','Three']);
+  const rows=JSON.parse(await load(a));
+  assert.equal(rows[0].uses,2);
+  assert.equal(rows[0].star,true);
+  assert.deepEqual(alerts,[]);
+  assert.deepEqual(errors,[]);
+});
+
+test('Autumn has its own landscape colours and the phone editor options fit on one row',async t=>{
+  const p=await newPage(t,{viewport:{width:320,height:700}});
+  await p.goto(fileURL);
+  const suns=await p.evaluate(()=>[0,1,2,3].map(i=>printArt(i).match(/<circle[^>]*fill="(#[0-9a-f]+)"/)[1]));
+  assert.equal(new Set(suns).size,4);
+  await p.click('main .new');
+  const tops=await p.evaluate(()=>[...document.querySelectorAll('.options > *')].map(e=>Math.round(e.getBoundingClientRect().top)));
+  assert.equal(new Set(tops).size,1);
+  const tools=await p.evaluate(()=>[...document.querySelectorAll('.tools button')].map(e=>Math.round(e.getBoundingClientRect().top)));
+  assert.equal(new Set(tools).size,1);
+});
+
 test('failed save keeps the edited draft and the previously stored library',async t=>{
   const p=await newPage(t);
   await p.goto(fileURL);

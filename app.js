@@ -37,7 +37,7 @@ function filtered() {
   if(filter==='Recent') list.sort((a,b)=>b.last-a.last);
   if(filter==='Frequent') {
     list.sort((a,b)=>(b.uses||0)-(a.uses||0));
-    if(!query) return list.slice(0,4);
+    if(!term) return list.slice(0,4);
   }
   return list;
 }
@@ -125,7 +125,7 @@ function refreshDates() {
 }
 function openPreview(t) {
   document.body.append($('#notice'));
-  viewing={text:t.text};
+  viewing={id:t.id,text:t.text};
   viewer.innerHTML=`${postcard(groupFor(t.collection)?.theme)}
     <header>${badge(t)}${category(t)}<span class="grow"></span>${star(t)}${btn('close','x','Close')}</header>
     <h2>${esc(labelFor(t))}</h2><div class="prose"></div>
@@ -158,6 +158,13 @@ function edit(t) {
 editor.oncancel=e=>{
   if(dirty() && !confirm('Discard unsaved changes?')) e.preventDefault();
 };
+// Chrome stops letting a page cancel repeated Escape presses, which would
+// discard the draft. Ask before the browser turns Escape into a close request.
+editor.addEventListener('keydown',e=>{
+  if(e.key!=='Escape' || e.isComposing || !dirty()) return;
+  e.preventDefault();
+  if(confirm('Discard unsaved changes?')) editor.close();
+});
 window.addEventListener('beforeunload',e=>{
   if(dirty()) {e.preventDefault(); e.returnValue=true;}
 });
@@ -168,8 +175,18 @@ function updateGroups() {
 }
 const groupDialog=$('#group-dialog');
 let editingGroup;
+function openHelp() {
+  document.body.append($('#notice'));
+  help.innerHTML=libraryPanel();
+  help.showModal();
+  showInstallInfo();
+}
 function editGroup(index) {
   if(library.error) return notify('Cannot save. Check Local library.');
+  if(library.collectionError) {
+    openHelp();
+    return notify('Collections cannot be changed yet.');
+  }
   editingGroup=index==='' || index==null ? null : library.collections[Number(index)];
   document.body.append($('#notice'));
   groupDialog.innerHTML=collectionPanel(editingGroup);
@@ -194,6 +211,28 @@ function editGroup(index) {
     notify(editingGroup?'Collection updated':'Collection created');
   };
 }
+// Another tab or window saved the library. Show its changes here, and keep
+// open dialogs attached to the same template or collection where it remains.
+window.addEventListener('storage',e=>{
+  if(e.storageArea!==localStorage || (e.key!==null && e.key!==LIBRARY_KEY && e.key!==COLLECTION_KEY)) return;
+  library.reload();
+  if(editing) editing=findItem(editing.id) || editing;
+  if(editingGroup) editingGroup=library.collections.find(g=>g.name===editingGroup.name) || editingGroup;
+  const shown=viewer.open && findItem(viewing.id);
+  if(viewer.open && !shown) viewer.close();
+  else if(shown) {
+    const button=viewer.querySelector('[data-do=star]');
+    button.classList.toggle('lit',!!shown.star);
+    button.title=shown.star?'Unstar':'Star';
+    button.setAttribute('aria-label',button.title);
+  }
+  const group=fields.group.value;
+  updateGroups();
+  fields.group.value=group;
+  if(fields.group.value!==group) fields.group.append(new Option(group,group,false,true));
+  if(filter.startsWith('collection:') && !activeGroup()) filter='All';
+  render();
+});
 function deleteGroup() {
   const group=editingGroup;
   const count=library.items.filter(t=>t.collection===group.name).length;
@@ -277,7 +316,7 @@ $('#file').onchange=async e=>{
   let parsed;
   try {parsed=parseBackup(await file.text());}
   catch {return alert('This is not a supported Paste Been backup. Your library is unchanged.');}
-  if(!parsed.templates.length && !parsed.collections) return notify('This backup is empty.');
+  if(!parsed.templates.length && !parsed.collections?.length) return notify('This backup is empty.');
   let first;
   if(!change(()=>{first=library.importBackup(parsed);})) return;
   help.close();
@@ -323,7 +362,16 @@ document.addEventListener('click',e=>{
     case 'delete-group': deleteGroup();break;
     case 'clear': query='';current=null;render();focusSearch();break;
     case 'drawer': drawer(!document.body.classList.contains('drawer'));break;
-    case 'help': document.body.append($('#notice'));help.innerHTML=libraryPanel();help.showModal();showInstallInfo();break;
+    case 'help': openHelp();break;
+    case 'raw-collections': download(library.collectionRaw,'collections-recovery');break;
+    case 'reset-collections':
+      if(!confirm('Rebuild collections from your templates? Download the collection data first if you want to keep the damaged copy.')) return;
+      if(!change(()=>library.resetCollections())) return;
+      help.close();
+      updateGroups();
+      render();
+      notify('Collections rebuilt');
+      break;
     case 'install': installApp();break;
     case 'import': $('#file').click();break;
     case 'export': download(library.exportJSON(),'library');break;
@@ -380,6 +428,7 @@ updateGroups();
 narrow.addEventListener('change',()=>drawer(false));
 drawer(false);
 render();
+if(library.collectionError) notify('Collection settings could not be read. See Local library.');
 
 
 // Reorder only the unfiltered list, where the displayed order is the saved order.
