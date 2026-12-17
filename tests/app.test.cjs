@@ -289,6 +289,23 @@ test('right-to-left text, code blocks and sideways phones display correctly',asy
   assert.equal(await p.evaluate(()=>toHtml('plain')),'<p>plain</p>\n');
 });
 
+test('on phones the sidebar closes after saving or deleting any collection',async t=>{
+  const p=await newPage(t,{viewport:{width:390,height:844},hasTouch:true});
+  await p.goto(fileURL);
+  p.on('dialog',dialog=>dialog.accept());
+  const closed=()=>p.evaluate(()=>!document.body.classList.contains('drawer') && document.activeElement.matches('main [data-do=drawer]'));
+  await p.click('main [data-do=drawer]');
+  await p.click('.group-row:has-text("Personal") .group-edit');
+  await p.fill('[name=groupName]','Home');
+  await p.click('#group-form [type=submit]');
+  assert.equal(await closed(),true);
+  assert.equal(await p.evaluate(()=>filter),'Frequent');
+  await p.click('main [data-do=drawer]');
+  await p.click('.group-row:has-text("Home") .group-edit');
+  await p.click('[data-do=delete-group]');
+  assert.equal(await closed(),true);
+});
+
 test('failed save keeps the edited draft and the previously stored library',async t=>{
   const p=await newPage(t);
   await p.goto(fileURL);
