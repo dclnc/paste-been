@@ -29,7 +29,7 @@ function badge(t) {
   const tone=Object.hasOwn(colours,t.color)?colours[t.color]:paperTones[group?.theme] || paperTones[0];
   return `<span class="badge" style="--tone:${tone}">${icon(group?.icon || 'file-text',19)}</span>`;
 }
-const category=t=>`<span class="category">${esc(t.collection || '')}</span>`;
+const category=t=>`<span class="category" dir="auto">${esc(t.collection || '')}</span>`;
 function tab(value,symbol,label=value,count='') {
   return `<button data-do="filter" data-arg="${value}" class="${filter===value?'active':''}">${icon(symbol)}${label}${count!==''?`<small>${count}</small>`:''}</button>`;
 }
@@ -47,7 +47,7 @@ function postcard(group) {
 function collectionRows() {
   return join(library.collections,(g,i)=>`<div class="group-row">
     <button data-do="group" data-arg="${esc(g.name)}" title="${esc(g.name)}">
-      ${icon(g.icon)}<span>${esc(g.name)}</span><small>0</small>
+      ${icon(g.icon)}<span dir="auto">${esc(g.name)}</span><small>0</small>
     </button>
     ${btn('edit-group','pen-line','Edit '+g.name,i,'group-edit')}
   </div>`) || '<button data-do="edit-group" class="group-empty">Add a collection</button>';
@@ -58,7 +58,7 @@ function collectionPanel(group) {
     <header><strong id="group-heading">${group?'Edit collection':'New collection'}</strong>
       <button type="button" data-do="close" aria-label="Close">${icon('x')}</button></header>
     <label class="name-field">Name
-      <input name="groupName" value="${esc(group?.name || '')}" placeholder="Collection name" maxlength="60" autocomplete="off" required autofocus>
+      <input name="groupName" dir="auto" value="${esc(group?.name || '')}" placeholder="Collection name" maxlength="60" autocomplete="off" required autofocus>
     </label>
     <fieldset class="symbols"><legend>Icon</legend>
       ${join(Object.entries(collectionIcons),([key,label])=>`<label title="${label}">
@@ -98,7 +98,7 @@ function shell() {
       ${postcard(-1)}
       <h1>What do you need to copy?</h1>
       <div class="search">${icon('search',20)}
-        <input id="search" aria-label="Search templates" autocomplete="off" placeholder="Search your templates…">
+        <input id="search" dir="auto" aria-label="Search templates" autocomplete="off" placeholder="Search your templates…">
         <kbd>${MOD==='⌘'?'⌘ K':'Ctrl K'}</kbd>
         <button data-do="clear" aria-label="Clear search" hidden>${icon('x')}</button>
       </div>
@@ -124,7 +124,7 @@ function result(t,ordered) {
   if(t.divider) return `<div class="divider" data-id="${t.id}">${grip}<hr>${btn('remove-rule','x','Remove divider',t.id)}</div>`;
   const label=esc(labelFor(t));
   return `<div class="result ${t.id===current?'chosen':''}" data-id="${t.id}">
-    ${grip}<button class="preview" data-do="preview" data-arg="${t.id}" title="${label}">${badge(t)}<span class="title">${label}</span>${category(t)}</button>${copy(t)}</div>`;
+    ${grip}<button class="preview" data-do="preview" data-arg="${t.id}" title="${label}">${badge(t)}<span class="title" dir="auto">${label}</span>${category(t)}</button>${copy(t)}</div>`;
 }
 function focusResults(list) {
   if(library.error || (!library.items.length && !activeGroup())) return `<div class="quick">${emptyState()}</div>`;
