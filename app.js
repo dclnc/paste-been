@@ -95,6 +95,8 @@ function drawer(open) {
   $('main').inert=open;
   $('aside').inert=narrow.matches && !open;
   if(open) $('aside .mobile').focus();
+  // Do not leave keyboard focus on a control in the hidden sidebar.
+  else if(narrow.matches && document.activeElement?.closest('aside,.scrim')) $('main [data-do=drawer]').focus();
 }
 function resetView(group='All') {
   filter=group;

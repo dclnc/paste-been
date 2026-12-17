@@ -265,6 +265,17 @@ test('keyboard focus returns to the sidebar after saving or deleting a collectio
   assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('aria-label')),'New collection');
 });
 
+test('closing the phone sidebar never leaves focus on a hidden control',async t=>{
+  const p=await newPage(t,{viewport:{width:390,height:844},hasTouch:true});
+  await p.goto(fileURL);
+  for(const close of ['aside header [data-do=drawer]','.scrim']) {
+    await p.click('main [data-do=drawer]');
+    assert.equal(await p.evaluate(()=>document.activeElement.closest('aside')!==null),true);
+    await p.click(close,{position:close==='.scrim'?{x:370,y:400}:undefined});
+    assert.equal(await p.evaluate(()=>document.activeElement.matches('main [data-do=drawer]')),true);
+  }
+});
+
 test('failed save keeps the edited draft and the previously stored library',async t=>{
   const p=await newPage(t);
   await p.goto(fileURL);
@@ -422,6 +433,10 @@ test('PWA installs at the project path and opens the same library offline',async
   await p.context().setOffline(true);
   await p.goto(url+'index.html?offline=1');
   assert.equal(await p.innerText('.result .title'),'Available offline');
+  for(const address of ['#section','index.html#section','?ref=1#section']) {
+    await p.goto(url+address);
+    assert.equal(await p.innerText('.result .title'),'Available offline');
+  }
   await p.click('.preview');
   await p.click('#viewer [data-do=edit]');
   await p.fill('[name=body]','Saved offline');
