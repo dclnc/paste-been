@@ -91,6 +91,27 @@ test('a stale tab cannot overwrite another tab’s saved templates',()=>{
   assert.equal(JSON.parse(store.getItem(key)).at(-1).text,'another tab');
 });
 
+test('reloading picks up another tab’s changes and keeps IDs of unchanged rows',()=>{
+  const store=mock(before);
+  const first=openLibrary(()=>store), other=openLibrary(()=>store);
+  const ids=first.items.map(row=>row.id);
+  other.update(other.items[1],{uses:2,star:true});
+  other.update(other.items[3],{text:'changed'});
+  other.append([{title:'',text:'new',color:''}]);
+  first.reload();
+  assert.equal(first.items.length,old.length+1);
+  assert.deepEqual(first.items.slice(0,3).map(row=>row.id),ids.slice(0,3));
+  assert.equal(first.items[1].uses,2);
+  assert.notEqual(first.items[3].id,ids[3]);
+  assert.equal(new Set(first.items.map(row=>row.id)).size,first.items.length);
+  first.move(0,1);
+  assert.equal(JSON.parse(store.getItem(key)).at(-1).text,'new');
+  store.setItem(key,'[broken');
+  first.reload();
+  assert.match(first.error,/could not be read/);
+  assert.deepEqual(first.items,[]);
+});
+
 test('renaming and deleting a preset keeps every template, divider, colour and usage statistic',()=>{
   const item={title:'hello',text:'**world**',color:'blue',star:true,last:230,uses:7};
   const initial=JSON.stringify([{...item,collection:'Email'},{divider:true},{...item,collection:'Email'}]);

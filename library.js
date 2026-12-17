@@ -92,18 +92,32 @@ function openLibrary(getStorage) {
   let collectionRaw, groups=[];
   const identify = item => ({...item, id: ++serial});
   const records = rows => rows.map(({id, ...item}) => item);
-  try {
-    storage = getStorage();
-    raw = storage.getItem(LIBRARY_KEY);
-    backup = storage.getItem(BACKUP_KEY);
-    if (raw !== null) items = readItems(JSON.parse(raw)).map(identify);
-    collectionRaw=storage.getItem(COLLECTION_KEY);
-    groups=mergeCollections(collectionRaw===null?defaultCollections:readCollections(JSON.parse(collectionRaw)),[],items);
-  } catch {
-    error = typeof raw === 'string'
-      ? 'The saved library could not be read. Download the original data before trying to repair it. Nothing was overwritten.'
-      : 'Browser storage is unavailable. Allow site storage and reload to access your library.';
+  // A row keeps its ID across a reload while its title and text are unchanged
+  // at the same position, so open previews and selections stay attached.
+  const same = (a, b) => a && b && !a.divider === !b.divider && a.title === b.title && a.text === b.text;
+  function load(previous = []) {
+    raw = undefined;
+    try {
+      storage = getStorage();
+      const nextRaw = storage.getItem(LIBRARY_KEY);
+      raw = nextRaw;
+      backup = storage.getItem(BACKUP_KEY);
+      const rows = nextRaw === null ? [] : readItems(JSON.parse(nextRaw));
+      const nextCollectionRaw = storage.getItem(COLLECTION_KEY);
+      const nextGroups = mergeCollections(nextCollectionRaw===null?defaultCollections:readCollections(JSON.parse(nextCollectionRaw)),[],rows);
+      items = rows.map((item, i) => same(item, previous[i]) ? {...item, id: previous[i].id} : identify(item));
+      collectionRaw = nextCollectionRaw;
+      groups = nextGroups;
+      error = '';
+    } catch {
+      items = [];
+      groups = [];
+      error = typeof raw === 'string'
+        ? 'The saved library could not be read. Download the original data before trying to repair it. Nothing was overwritten.'
+        : 'Browser storage is unavailable. Allow site storage and reload to access your library.';
+    }
   }
+  load();
 
   // Publish the next state only after both writes succeed. A full disk, a
   // blocked storage API or a newer edit in another tab must not lose a draft.
@@ -142,6 +156,8 @@ function openLibrary(getStorage) {
     get error() { return error; },
     get raw() { return raw; },
     get backup() { return backup; },
+    // Pick up changes saved by another tab or window.
+    reload() { load(items); },
     exportJSON() {
       return JSON.stringify({app: 'paste-been', version: 6, collections:groups, templates: records(items)}, null, 2);
     },
