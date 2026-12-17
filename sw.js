@@ -1,7 +1,7 @@
 // Increase the shell version whenever a bundled file changes. A new worker
 // activates after existing windows close, so an edit never forces a reload.
 const prefix='paste-been:'+self.registration.scope+':';
-const version=prefix+'shell-4';
+const version=prefix+'shell-5';
 const shell=[
   './', 'index.html', 'style.css', 'motion.css', 'icon.svg', 'manifest.webmanifest',
   'format.js', 'art.js', 'library.js', 'views.js', 'app.js', 'install.js',
@@ -26,6 +26,8 @@ self.addEventListener('fetch',event=>{
   const request=event.request;
   if(request.method!=='GET') return;
   const url=new URL(request.url);
+  // Request URLs keep any #fragment, which never names a different file.
+  url.hash='';
   if(request.mode==='navigate') url.search='';
   // Cache only our own application files, never templates or external links.
   if(!shell.includes(url.href)) return;
