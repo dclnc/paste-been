@@ -251,6 +251,20 @@ test('Autumn has its own landscape colours and the phone editor options fit on o
   assert.equal(await p.evaluate(()=>{const n=document.querySelector('#notice');return n.scrollWidth<=n.clientWidth && n.getBoundingClientRect().right<=innerWidth;}),true);
 });
 
+test('keyboard focus returns to the sidebar after saving or deleting a collection',async t=>{
+  const p=await newPage(t);
+  await p.goto(fileURL);
+  p.on('dialog',dialog=>dialog.accept());
+  await p.focus('#groups .group-edit >> nth=1');
+  await p.keyboard.press('Enter');
+  await p.fill('[name=groupName]','Calls');
+  await p.keyboard.press('Enter');
+  assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Edit Calls');
+  await p.keyboard.press('Enter');
+  await p.click('[data-do=delete-group]');
+  assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('aria-label')),'New collection');
+});
+
 test('failed save keeps the edited draft and the previously stored library',async t=>{
   const p=await newPage(t);
   await p.goto(fileURL);
