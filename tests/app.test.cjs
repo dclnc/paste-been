@@ -247,6 +247,8 @@ test('Autumn has its own landscape colours and the phone editor options fit on o
   assert.equal(new Set(tops).size,1);
   const tools=await p.evaluate(()=>[...document.querySelectorAll('.tools button')].map(e=>Math.round(e.getBoundingClientRect().top)));
   assert.equal(new Set(tools).size,1);
+  await p.evaluate(()=>notify('Collection settings could not be read. See Local library.'));
+  assert.equal(await p.evaluate(()=>{const n=document.querySelector('#notice');return n.scrollWidth<=n.clientWidth && n.getBoundingClientRect().right<=innerWidth;}),true);
 });
 
 test('failed save keeps the edited draft and the previously stored library',async t=>{

@@ -374,3 +374,7 @@ aside footer{margin-top:6px}
   .tools{gap:1px}
   .tools button{padding:5px}
 }
+/* Let longer notices wrap on phones instead of cutting the message off. */
+@media(max-width:760px){
+  #notice{white-space:normal;width:max-content;max-width:88vw;text-align:center;text-wrap:balance}
+}
