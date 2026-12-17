@@ -208,6 +208,7 @@ function editGroup(index) {
     updateGroups();
     if(!editingGroup || selected) resetView(groupFilter(saved.name));
     else render();
+    focusGroup(saved.name);
     notify(editingGroup?'Collection updated':'Collection created');
   };
 }
@@ -233,6 +234,13 @@ window.addEventListener('storage',e=>{
   if(filter.startsWith('collection:') && !activeGroup()) filter='All';
   render();
 });
+// Saving or deleting redraws the sidebar, which removes the pencil that opened
+// the dialog. Put keyboard focus back on the matching control instead.
+function focusGroup(name) {
+  if($('aside').inert || $('dialog[open]')) return;
+  const index=library.collections.findIndex(g=>g.name===name);
+  (index<0?$('aside h4 [data-do=edit-group]'):$(`#groups [data-do=edit-group][data-arg="${index}"]`))?.focus();
+}
 function deleteGroup() {
   const group=editingGroup;
   const count=library.items.filter(t=>t.collection===group.name).length;
@@ -245,6 +253,7 @@ function deleteGroup() {
   updateGroups();
   if(selected) resetView();
   else render();
+  focusGroup(null);
   notify('Collection deleted');
 }
 fields.color.innerHTML='<option value="">Auto colour</option>'+join(Object.keys(colours),key=>`<option value="${key}">${key[0].toUpperCase()+key.slice(1)}</option>`);
