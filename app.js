@@ -121,7 +121,11 @@ function refreshDates() {
   if(!viewer.open || document.hidden) return;
   const text=fill(viewing.text);
   if(text!==viewing.rendered) {
-    viewer.querySelector('.prose').innerHTML=toHtml(text);
+    const prose=viewer.querySelector('.prose');
+    prose.innerHTML=toHtml(text);
+    // Arabic or Hebrew paragraphs read right to left in the preview. Copied
+    // HTML is left as it was so plain templates still paste as plain text.
+    for(const block of prose.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,blockquote,td,th')) block.dir='auto';
     viewing.rendered=text;
   }
 }
@@ -130,7 +134,7 @@ function openPreview(t) {
   viewing={id:t.id,text:t.text};
   viewer.innerHTML=`${postcard(groupFor(t.collection)?.theme)}
     <header>${badge(t)}${category(t)}<span class="grow"></span>${star(t)}${btn('close','x','Close')}</header>
-    <h2>${esc(labelFor(t))}</h2><div class="prose"></div>
+    <h2 dir="auto">${esc(labelFor(t))}</h2><div class="prose"></div>
     <footer>${btn('edit','pen-line','Edit',t.id,'standard',true)}${copy(t,true)}</footer>`;
   viewer.showModal();
   refreshDates();

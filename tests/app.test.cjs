@@ -276,6 +276,19 @@ test('closing the phone sidebar never leaves focus on a hidden control',async t=
   }
 });
 
+test('right-to-left text, code blocks and sideways phones display correctly',async t=>{
+  const p=await newPage(t,{viewport:{width:640,height:400}});
+  await p.goto(fileURL);
+  await p.evaluate(key=>localStorage.setItem(key,JSON.stringify([{title:'مرحبا بالعالم.',text:'هذا نص عربي.\n\nEnglish line.\n\n```\ncode\n```'}])),key);
+  await p.reload();
+  assert.equal(await p.evaluate(()=>document.querySelector('#search').getBoundingClientRect().bottom<=innerHeight),true);
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.result .title')).direction),'rtl');
+  await p.click('.result .preview');
+  assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('#viewer .prose > *')].map(e=>getComputedStyle(e).direction)),['rtl','ltr','ltr']);
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#viewer pre code')).backgroundColor),'rgba(0, 0, 0, 0)');
+  assert.equal(await p.evaluate(()=>toHtml('plain')),'<p>plain</p>\n');
+});
+
 test('failed save keeps the edited draft and the previously stored library',async t=>{
   const p=await newPage(t);
   await p.goto(fileURL);
