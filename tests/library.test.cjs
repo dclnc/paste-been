@@ -112,6 +112,23 @@ test('reloading picks up another tab’s changes and keeps IDs of unchanged rows
   assert.deepEqual(first.items,[]);
 });
 
+test('damaged collection settings keep templates usable and stay stored until rebuilt',()=>{
+  const store=mock(JSON.stringify([{title:'a',text:'1',collection:'Email'},{title:'b',text:'2',collection:'Custom'}]));
+  store.setItem(catalog,'{bad');
+  const lib=openLibrary(()=>store);
+  assert.equal(lib.error,'');
+  assert.match(lib.collectionError,/could not be read/);
+  assert.deepEqual(lib.collections.map(g=>g.name),['Email','Custom']);
+  lib.append([{title:'c',text:'3',color:''}]);
+  assert.equal(store.getItem(catalog),'{bad');
+  assert.throws(()=>lib.saveCollection(null,{name:'New',icon:'folder',theme:0}),/could not be read/);
+  assert.equal(lib.collectionRaw,'{bad');
+  lib.resetCollections();
+  assert.equal(lib.collectionError,'');
+  assert.deepEqual(JSON.parse(store.getItem(catalog)).map(g=>g.name),['Email','Custom']);
+  assert.equal(JSON.parse(store.getItem(key)).length,3);
+});
+
 test('renaming and deleting a preset keeps every template, divider, colour and usage statistic',()=>{
   const item={title:'hello',text:'**world**',color:'blue',star:true,last:230,uses:7};
   const initial=JSON.stringify([{...item,collection:'Email'},{divider:true},{...item,collection:'Email'}]);

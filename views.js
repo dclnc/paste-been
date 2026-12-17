@@ -143,6 +143,8 @@ function libraryPanel() {
   return `<header><strong>Local library</strong>${btn('close','x','Close')}</header>
     <p>${library.error?esc(library.error):'Templates are saved in this browser on this device. Export a JSON backup to move them. Import adds to your library and keeps every existing template.'}</p>
     <div class="backups">${download}${library.backup!=null?btn('backup','history','Download original snapshot','','standard',true):''}</div>
+    ${library.collectionError?`<p role="alert">${esc(library.collectionError)}</p>
+    <div class="backups">${btn('raw-collections','download','Download collection data','','standard',true)}${btn('reset-collections','history','Rebuild collections','','standard',true)}</div>`:''}
     <div id="install-info"></div>
     <h3>Shortcuts</h3>
     <p>Press <kbd>Ctrl K</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to choose a result and <kbd>Enter</kbd> to copy. Click a title to read, star or edit it.</p>

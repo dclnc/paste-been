@@ -309,7 +309,9 @@ aside footer button:first-child{padding-inline:2px}
   .divider{padding:0 10px}
   .grip{margin-left:0;padding:11px 3px}
   #viewer footer{bottom:-20px}
-  .options select{max-width:48%;font-size:14px}
+  /* Keep both selects and the date and time buttons on one row on phones. */
+  .options select{flex:1 1 0;max-width:none;margin-right:0;font-size:14px}
+  .options button{padding:7px 6px}
   .options{row-gap:6px}
   #help .backups{flex-direction:column}
   .start>div{flex-direction:column}
@@ -367,4 +369,8 @@ aside footer{margin-top:6px}
   #group-form .primary{font-size:13px;padding-inline:10px}
   [data-do=delete-group]{font-size:0;gap:0}
   .themes label span{font-size:11px}
+}
+@media(max-width:360px){
+  .tools{gap:1px}
+  .tools button{padding:5px}
 }

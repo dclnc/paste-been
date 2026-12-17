@@ -12,8 +12,10 @@ function landscape(seed) {
   const inks = [
     ['#eddfc3','#d95c32','#d59c74','#ad6545','#733a32','#4d302c'],
     ['#e4e4d5','#da914e','#9ab4b6','#64868f','#365362','#1d3640'],
-    ['#eae1c2','#ed9d34','#b6ac7c','#747e53','#465d4d','#213832']
-  ][seed%3];
+    ['#eae1c2','#ed9d34','#b6ac7c','#747e53','#465d4d','#213832'],
+    // Autumn (seed 6) has its own golden palette rather than repeating Sunset's.
+    ['#f0e2c2','#d98a2b','#d2a86a','#a9703a','#7a4526','#4a2c1d']
+  ][seed===6?3:seed%3];
   const [sky,sun]=inks;
   const cx=220+random()*360;
   let drawing=`<rect width="800" height="200" fill="${sky}"/><g class="sun"><circle cx="${cx}" cy="87" r="49" fill="${sun}"/>`;

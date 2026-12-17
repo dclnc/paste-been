@@ -18,7 +18,7 @@ Open the site online once so the service worker can cache the app files. After t
 
 The app still reads the original `paste-been:v1` array. Opening it does not rewrite the array. Before changing an existing library for the first time, Paste Been saves the original value at `paste-been:before-sunrise`. This includes the first copy that updates usage history. **Download original snapshot** saves that exact value as a file when available. Clearing browser data can remove both copies, so keep an external backup.
 
-Unreadable data is left in place and can be downloaded from Local library. If a save fails, the editor keeps your draft. Changes saved in another tab or app window appear automatically. If another tab changed the template you are editing, keep any unsaved text and reopen it before continuing.
+Unreadable data is left in place and can be downloaded from Local library. If only the collection settings are damaged, templates stay usable and collections are rebuilt from template names. Download the collection data from Local library, then choose **Rebuild collections** to edit collections again. If a save fails, the editor keeps your draft. Changes saved in another tab or app window appear automatically. If another tab changed the template you are editing, keep any unsaved text and reopen it before continuing.
 
 ## Using the library
 

@@ -175,8 +175,18 @@ function updateGroups() {
 }
 const groupDialog=$('#group-dialog');
 let editingGroup;
+function openHelp() {
+  document.body.append($('#notice'));
+  help.innerHTML=libraryPanel();
+  help.showModal();
+  showInstallInfo();
+}
 function editGroup(index) {
   if(library.error) return notify('Cannot save. Check Local library.');
+  if(library.collectionError) {
+    openHelp();
+    return notify('Collections cannot be changed yet.');
+  }
   editingGroup=index==='' || index==null ? null : library.collections[Number(index)];
   document.body.append($('#notice'));
   groupDialog.innerHTML=collectionPanel(editingGroup);
@@ -352,7 +362,16 @@ document.addEventListener('click',e=>{
     case 'delete-group': deleteGroup();break;
     case 'clear': query='';current=null;render();focusSearch();break;
     case 'drawer': drawer(!document.body.classList.contains('drawer'));break;
-    case 'help': document.body.append($('#notice'));help.innerHTML=libraryPanel();help.showModal();showInstallInfo();break;
+    case 'help': openHelp();break;
+    case 'raw-collections': download(library.collectionRaw,'collections-recovery');break;
+    case 'reset-collections':
+      if(!confirm('Rebuild collections from your templates? Download the collection data first if you want to keep the damaged copy.')) return;
+      if(!change(()=>library.resetCollections())) return;
+      help.close();
+      updateGroups();
+      render();
+      notify('Collections rebuilt');
+      break;
     case 'install': installApp();break;
     case 'import': $('#file').click();break;
     case 'export': download(library.exportJSON(),'library');break;
@@ -409,6 +428,7 @@ updateGroups();
 narrow.addEventListener('change',()=>drawer(false));
 drawer(false);
 render();
+if(library.collectionError) notify('Collection settings could not be read. See Local library.');
 
 
 // Reorder only the unfiltered list, where the displayed order is the saved order.

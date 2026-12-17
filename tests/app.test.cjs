@@ -237,6 +237,18 @@ test('another tab’s copies, stars and edits appear without a reload or a save 
   assert.deepEqual(errors,[]);
 });
 
+test('Autumn has its own landscape colours and the phone editor options fit on one row',async t=>{
+  const p=await newPage(t,{viewport:{width:320,height:700}});
+  await p.goto(fileURL);
+  const suns=await p.evaluate(()=>[0,1,2,3].map(i=>printArt(i).match(/<circle[^>]*fill="(#[0-9a-f]+)"/)[1]));
+  assert.equal(new Set(suns).size,4);
+  await p.click('main .new');
+  const tops=await p.evaluate(()=>[...document.querySelectorAll('.options > *')].map(e=>Math.round(e.getBoundingClientRect().top)));
+  assert.equal(new Set(tops).size,1);
+  const tools=await p.evaluate(()=>[...document.querySelectorAll('.tools button')].map(e=>Math.round(e.getBoundingClientRect().top)));
+  assert.equal(new Set(tools).size,1);
+});
+
 test('failed save keeps the edited draft and the previously stored library',async t=>{
   const p=await newPage(t);
   await p.goto(fileURL);
