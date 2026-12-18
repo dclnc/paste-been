@@ -23,6 +23,7 @@ Unreadable data is left in place and can be downloaded from Local library. If on
 ## Using the library
 
 - Choose **+** beside **Collections** to add one. Choose a pencil to rename a collection, change its icon or landscape, or delete it. Renaming updates its templates. Deleting leaves them unfiled in **All templates**, with their content and order intact.
+- To file several templates at once, choose **Select** above any list. Click templates to tick them, Shift-click to tick a range, or use **Select all**. Selections are kept while you search or switch views. In the bar at the bottom, pick a collection (or **New collection…**) and choose **Add to collection**. **Remove from collection** unfiles them. Escape or ✕ leaves selection mode.
 - **New template** opens an editor. Titles are optional. Choose a collection or leave the template unfiled. Select a colour to override the collection colour. Use **Save template** or Ctrl/⌘+Enter to save.
 - Click a title to preview, star or edit a template. Click the copy icon on a row to copy immediately. Rich destinations receive formatted content and plain-text destinations receive the Markdown text.
 - Press **Ctrl/⌘+K** or **/** to search. Use ↑ and ↓ to choose a result and Enter to copy. Escape clears the search.

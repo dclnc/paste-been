@@ -384,3 +384,27 @@ aside footer{margin-top:6px}
   .sunrise .center .stamp { max-height: max(96px, 24vh); display: grid; align-content: center }
   .sunrise .focus h1 { margin: 14px 0 12px; font-size: 26px }
 }
+/* Selecting several templates to file them in a collection. */
+.center header .actions{display:flex;align-items:center;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.result .pick .tick{display:grid;color:var(--muted);margin-right:-4px}
+.result.picked .tick{color:var(--accent)}
+.sunrise .result.picked{background:#b544240b}
+.selectbar{
+  position:fixed;bottom:22px;left:var(--sidebar);right:0;margin-inline:auto;width:max-content;max-width:calc(100% - var(--sidebar) - 32px);
+  display:flex;align-items:center;gap:10px;padding:9px 9px 9px 20px;z-index:2;
+  background:var(--panel);border:1px solid var(--edge);border-radius:40px;box-shadow:0 2px 4px #5e3b1e0a,0 14px 38px -10px #67421e40
+}
+.selectbar[hidden]{display:none}
+.selectbar strong{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.selectbar select{max-width:230px;height:39px;padding:0 12px;border:1px solid var(--edge);border-radius:30px;color:var(--fg)}
+.selectbar select:focus-visible{border-color:var(--accent)}
+.selectbar .primary:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.selectbar .cancel{border-radius:50%}
+.picking .center{padding-bottom:110px}
+@media(max-width:760px){
+  .selectbar{left:10px;right:10px;bottom:12px;width:auto;max-width:none;flex-wrap:wrap;border-radius:20px;padding:10px 10px 10px 16px;row-gap:8px}
+  .selectbar select{flex:1 1 140px;max-width:none}
+  .selectbar .primary{order:5;flex:1 1 100%}
+  .selectbar strong{flex:1}
+  .picking .center{padding-bottom:150px}
+}

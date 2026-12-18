@@ -173,3 +173,23 @@ test('failed two-key edits roll back and stale tabs cannot erase collection chan
   lib.saveCollection(null,{name:'New',icon:'plane',theme:2});
   assert.throws(()=>other.deleteCollection(other.collections[0]),/another tab/);
 });
+test('assigning many templates files them in one write and skips dividers',()=>{
+  const store=mock(before);
+  const lib=openLibrary(()=>store);
+  const rows=[lib.items[0],lib.items[2],lib.items[4],lib.items[5]];
+  let writes=0;
+  const set=store.setItem;
+  store.setItem=function(k,v){if(k===key) writes++; return set.call(this,k,v);};
+  assert.equal(lib.assign(rows,'Email'),3);
+  assert.equal(writes,1);
+  assert.deepEqual(openLibrary(()=>store).items.map(t=>t.collection),
+    ['Email',undefined,undefined,undefined,'Email','Email',undefined,undefined]);
+  assert.equal(openLibrary(()=>store).items[0].text,old[0]);
+  assert.equal(lib.assign([lib.items[0]],'Email'),0);
+  assert.equal(lib.assign([lib.items[0],lib.items[4]],''),2);
+  assert.equal(Object.hasOwn(lib.items[0],'collection'),false);
+  assert.throws(()=>lib.assign([lib.items[5]],'Missing'),/not found/);
+  const stale=lib.items[5];
+  lib.update(stale,{star:true});
+  assert.throws(()=>lib.assign([stale],'Email'),/select them again/);
+});

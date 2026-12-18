@@ -5,6 +5,9 @@ const form=$('#editForm'), fields=form.elements;
 const library=openLibrary(()=>window.localStorage);
 const narrow=matchMedia('(max-width:760px)');
 let query='', filter='Frequent', current, editing, initialDraft, timer;
+// Selection mode: picked holds template IDs and survives searches and view changes.
+let picking=false, anchor, assignToNew=false;
+const picked=new Set();
 const findItem=id=>library.items.find(item=>item.id===Number(id));
 
 function notify(message,announceOnly=false) {
@@ -46,8 +49,9 @@ function refreshMatches(list,newSection=false) {
   const previous=new Set([...matches.querySelectorAll('.result')].map(row=>row.dataset.id));
   const focused=matches.contains(document.activeElement)?document.activeElement.dataset:null;
   matches.innerHTML=focusResults(list);
-  if(focused?.arg) {
-    matches.querySelector(`[data-do="${focused.do}"][data-arg="${focused.arg}"]`)?.focus({preventScroll:true});
+  if(focused?.do) {
+    const same=focused.arg?`[data-do="${focused.do}"][data-arg="${focused.arg}"]`:`[data-do="${focused.do}"]`;
+    matches.querySelector(same)?.focus({preventScroll:true});
   }
   let delay=0;
   for(const row of matches.querySelectorAll('.result')) {
@@ -72,7 +76,20 @@ function updatePrint() {
     fade.onfinish=fade.oncancel=()=>previous.remove();
   }
 }
+function updateSelectBar() {
+  const bar=$('.selectbar');
+  bar.hidden=!picking;
+  document.body.classList.toggle('picking',picking);
+  if(!picking) return;
+  const target=$('#pick-target').value;
+  const button=bar.querySelector('[data-do=assign]');
+  $('#pick-count').textContent=picked.size+' selected';
+  button.disabled=!picked.size || !target || target==='new';
+  button.querySelector('span').textContent=target==='none'?'Remove from collection':'Add to collection';
+}
 function render() {
+  for(const id of picked) if(!findItem(id)) picked.delete(id);
+  updateSelectBar();
   const list=filtered();
   if(!list.some(t=>t.id===current)) current=list[0]?.id;
   const selected=$('aside .active');
@@ -178,6 +195,43 @@ function updateGroups() {
   $('#groups').innerHTML=collectionRows();
   const options=library.collections.map(g=>new Option(g.name,g.name));
   fields.group.replaceChildren(new Option('No collection',''),...options);
+  // Option values carry a prefix so any collection name stays distinct.
+  const target=$('#pick-target'), chosen=target.value;
+  const placeholder=new Option('Choose a collection…','');
+  placeholder.disabled=true;
+  target.replaceChildren(placeholder,
+    ...library.collections.map(g=>new Option(g.name,groupFilter(g.name))),
+    new Option('New collection…','new'),new Option('Remove from collection','none'));
+  target.value=chosen;
+  if(target.selectedIndex<0) target.value='';
+  updateSelectBar();
+}
+function setPicking(on) {
+  picking=on;
+  picked.clear();
+  anchor=null;
+  $('#pick-target').value='';
+  render();
+  (on?$('.matches [data-do=pick]'):$('.matches [data-do=select-mode]'))?.focus();
+}
+// Shift-click ticks or clears every visible template between the last click and this one.
+function togglePick(id,range=false) {
+  const on=!picked.has(id);
+  const ids=filtered().map(t=>t.id);
+  const from=ids.indexOf(anchor), to=ids.indexOf(id);
+  const span=range && from>=0 && to>=0 ? ids.slice(Math.min(from,to),Math.max(from,to)+1) : [id];
+  for(const each of span) on?picked.add(each):picked.delete(each);
+  anchor=id;
+  render();
+}
+function assignPicked(name) {
+  const rows=[...picked].map(findItem).filter(Boolean);
+  if(!rows.length) return false;
+  if(!change(()=>library.assign(rows,name))) return false;
+  const what=rows.length===1?'1 template':rows.length+' templates';
+  setPicking(false);
+  notify(name?`Added ${what} to “${name}”`:`Removed ${what} from collections`);
+  return true;
 }
 const groupDialog=$('#group-dialog');
 let editingGroup;
@@ -204,6 +258,7 @@ function editGroup(index) {
     const values=new FormData(groupForm);
     const next={name:values.get('groupName'),icon:values.get('symbol'),theme:Number(values.get('theme'))};
     const selected=editingGroup && activeGroup()===editingGroup;
+    const fill=!editingGroup && assignToNew;
     let saved;
     try { saved=library.saveCollection(editingGroup,next); }
     catch(err) {
@@ -212,12 +267,20 @@ function editGroup(index) {
     }
     groupDialog.close();
     updateGroups();
+    // Chosen from the selection bar: file the selected templates in the new collection.
+    const filled=fill && assignPicked(saved.name);
     if(!editingGroup || selected) resetView(groupFilter(saved.name));
     else {render(); drawer(false);}
     focusGroup(saved.name);
-    notify(editingGroup?'Collection updated':'Collection created');
+    if(!filled) notify(editingGroup?'Collection updated':'Collection created');
   };
 }
+groupDialog.addEventListener('close',()=>{
+  if(!assignToNew) return;
+  assignToNew=false;
+  if($('#pick-target').value==='new') $('#pick-target').value='';
+  updateSelectBar();
+});
 // Another tab or window saved the library. Show its changes here, and keep
 // open dialogs attached to the same template or collection where it remains.
 window.addEventListener('storage',e=>{
@@ -347,6 +410,15 @@ function focusSearch() {
   $('#search').focus();
   $('#search').select();
 }
+app.addEventListener('change',e=>{
+  if(e.target.id!=='pick-target') return;
+  if(e.target.value==='new') {
+    editGroup(null);
+    assignToNew=groupDialog.open;
+    if(!assignToNew) e.target.value='';
+  }
+  updateSelectBar();
+});
 app.oninput=e=>{
   if(e.target.id!=='search') return;
   query=e.target.value;
@@ -360,6 +432,21 @@ document.addEventListener('click',e=>{
   const t=findItem(arg);
   switch(control.dataset.do) {
     case 'copy': copyItem(t); break;
+    case 'select-mode': setPicking(!picking);break;
+    case 'pick': if(t) togglePick(t.id,e.shiftKey);break;
+    case 'pick-all': {
+      const ids=filtered().map(t=>t.id);
+      const all=ids.every(id=>picked.has(id));
+      for(const id of ids) all?picked.delete(id):picked.add(id);
+      render();
+      break;
+    }
+    case 'assign': {
+      const target=$('#pick-target').value;
+      if(target.startsWith('collection:')) assignPicked(target.slice('collection:'.length));
+      else if(target==='none') assignPicked('');
+      break;
+    }
     case 'preview': openPreview(t);break;
     case 'star':
       if(!change(()=>library.update(t,{star:!t.star}))) return;
@@ -425,7 +512,8 @@ document.addEventListener('keydown',e=>{
     if(document.body.classList.contains('drawer')) {
       drawer(false);
       $('main [data-do=drawer]').focus();
-    } else {query='';current=null;render();$('#search').blur();}
+    } else if(picking && !query) setPicking(false);
+    else {query='';current=null;render();$('#search').blur();}
     return;
   }
   if((mod && e.key.toLowerCase()==='k') || (e.key==='/' && e.target.id!=='search')) {
@@ -436,7 +524,9 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();
     moveSelection(e.key==='ArrowDown'?1:-1);
   } else if(e.key==='Enter') {
-    e.preventDefault();copyItem(findItem(current));
+    e.preventDefault();
+    if(picking) {if(findItem(current)) togglePick(current);}
+    else copyItem(findItem(current));
   }
 });
 

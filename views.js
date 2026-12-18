@@ -104,6 +104,12 @@ function shell() {
       </div>
       <div class="matches"></div>
     </div>
+    <div class="selectbar" role="region" aria-label="Selected templates" hidden>
+      <strong id="pick-count" aria-live="polite">0 selected</strong>
+      <select id="pick-target" aria-label="Collection for the selected templates"></select>
+      <button class="primary" data-do="assign">${icon('folder-input')}<span>Add to collection</span></button>
+      ${btn('select-mode','x','Cancel selection','','cancel')}
+    </div>
   </main>`;
 }
 function emptyState() {
@@ -123,17 +129,30 @@ function result(t,ordered) {
   const grip=ordered?btn('move','grip-vertical','Drag to reorder or use Alt + ↑ / ↓',t.id,'grip'):'';
   if(t.divider) return `<div class="divider" data-id="${t.id}">${grip}<hr>${btn('remove-rule','x','Remove divider',t.id)}</div>`;
   const label=esc(labelFor(t));
+  // While selecting, a row toggles its checkbox instead of opening a preview.
+  if(picking) {
+    const on=picked.has(t.id);
+    return `<div class="result ${on?'picked':''} ${t.id===current?'chosen':''}" data-id="${t.id}">
+    <button class="preview pick" data-do="pick" data-arg="${t.id}" role="checkbox" aria-checked="${on}" title="${label}">
+      <span class="tick">${icon(on?'square-check':'square',20)}</span>${badge(t)}<span class="title" dir="auto">${label}</span>${category(t)}</button></div>`;
+  }
   return `<div class="result ${t.id===current?'chosen':''}" data-id="${t.id}">
     ${grip}<button class="preview" data-do="preview" data-arg="${t.id}" title="${label}">${badge(t)}<span class="title" dir="auto">${label}</span>${category(t)}</button>${copy(t)}</div>`;
 }
 function focusResults(list) {
   if(library.error || (!library.items.length && !activeGroup())) return `<div class="quick">${emptyState()}</div>`;
-  const ordered=filter==='All' && !searching();
+  const ordered=filter==='All' && !searching() && !picking;
   const home=list.some(t=>t.uses)?'Frequently used':'Your templates';
   const heading=searching()?'Search results':filter==='All'?'All templates':filter==='Frequent'?home:esc(activeGroup()?.name || filter);
-  const action=ordered?btn('divider','plus','Divider','','',true):`<button data-do="filter" data-arg="All">View all ${icon('arrow-right',15)}</button>`;
+  let action=ordered?btn('divider','plus','Divider','','',true):`<button data-do="filter" data-arg="All">View all ${icon('arrow-right',15)}</button>`;
+  if(picking) {
+    const all=list.length && list.every(t=>picked.has(t.id));
+    action=`<button data-do="pick-all">${icon(all?'square':'square-check',15)}${all?'Clear selection':'Select all'}</button>`;
+  } else if(list.length) {
+    action=`<button data-do="select-mode" title="Select templates to add to a collection">${icon('list-checks',15)}Select</button>`+action;
+  }
   const rows=ordered?library.items:list;
-  return `<header><h3>${heading}</h3>${action}</header>
+  return `<header><h3>${heading}</h3><span class="actions">${action}</span></header>
     <div class="quick">${join(rows,t=>result(t,ordered))||emptyState()}</div>`;
 }
 function libraryPanel() {
@@ -148,6 +167,7 @@ function libraryPanel() {
     <div id="install-info"></div>
     <h3>Shortcuts</h3>
     <p>Press <kbd>Ctrl K</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to choose a result and <kbd>Enter</kbd> to copy. Click a title to read, star or edit it.</p>
+    <p>Choose <strong>Select</strong> above a list to tick several templates, then add them all to a collection at once. Shift-click selects a range.</p>
     <p>In All templates, drag a handle or use <kbd>Alt ↑</kbd> and <kbd>Alt ↓</kbd> to move templates and dividers.</p>
     <p>Use Markdown for formatting. Insert <code>{date}</code> or <code>{time}</code> for live values. Save with <kbd>Ctrl Enter</kbd>.</p>`;
 }
