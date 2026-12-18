@@ -306,6 +306,50 @@ test('on phones the sidebar closes after saving or deleting any collection',asyn
   assert.equal(await closed(),true);
 });
 
+test('select several templates, shift-click a range and add them to an existing or new collection',async t=>{
+  const p=await newPage(t);
+  await p.goto(fileURL);
+  await p.evaluate(key=>localStorage.setItem(key,JSON.stringify(['One','Two','Three','Four','Five'].map(title=>({title,text:title})))),key);
+  await p.reload();
+  await p.click('nav [data-arg=All]');
+  const files=async()=>JSON.parse(await load(p)).map(t=>t.collection||'');
+  await p.click('.matches [data-do=select-mode]');
+  assert.equal(await p.locator('.grip').count(),0);
+  assert.equal(await p.locator('.selectbar [data-do=assign]').isDisabled(),true);
+  await p.click('.result:has-text("Two") [data-do=pick]');
+  await p.click('.result:has-text("Four") [data-do=pick]',{modifiers:['Shift']});
+  assert.equal(await p.innerText('#pick-count'),'3 selected');
+  assert.equal(await p.getAttribute('.result:has-text("Three") [data-do=pick]','aria-checked'),'true');
+  await p.selectOption('#pick-target','collection:Meetings');
+  await p.click('.selectbar [data-do=assign]');
+  assert.deepEqual(await files(),['','Meetings','Meetings','Meetings','']);
+  assert.equal(await p.innerText('#notice'),'Added 3 templates to “Meetings”');
+  assert.equal(await p.locator('.selectbar').isVisible(),false);
+  assert.equal(await p.innerText('.group-row:has-text("Meetings") small'),'3');
+  // Selections survive a search, and a new collection can be made from the bar.
+  await p.click('.matches [data-do=select-mode]');
+  await p.fill('#search','One');
+  await p.keyboard.press('Enter');
+  await p.fill('#search','Five');
+  await p.click('[data-do=pick-all]');
+  assert.equal(await p.innerText('#pick-count'),'2 selected');
+  await p.selectOption('#pick-target','new');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.inputValue('#pick-target'),'');
+  await p.selectOption('#pick-target','new');
+  await p.fill('[name=groupName]','Starters');
+  await p.click('#group-form [type=submit]');
+  assert.deepEqual(await files(),['Starters','Meetings','Meetings','Meetings','Starters']);
+  assert.equal(await p.innerText('.matches h3'),'Starters');
+  assert.equal(await p.locator('.result').count(),2);
+  // Escape leaves selection mode without changing anything.
+  await p.click('.matches [data-do=select-mode]');
+  await p.click('.result >> nth=0 >> [data-do=pick]');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.selectbar').isVisible(),false);
+  assert.equal(await p.locator('.result [data-do=copy]').count(),2);
+});
+
 test('failed save keeps the edited draft and the previously stored library',async t=>{
   const p=await newPage(t);
   await p.goto(fileURL);

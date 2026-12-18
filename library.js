@@ -208,6 +208,23 @@ function openLibrary(getStorage) {
       });
       commit(next,groups.filter(g=>g!==group));
     },
+    // File many templates at once. An empty name leaves them unfiled.
+    // Returns how many templates changed collection.
+    assign(rows,name) {
+      if(name && !groups.some(g=>g.name===name)) throw new Error('Collection not found. Choose another collection.');
+      if(rows.some(row=>!items.includes(row))) throw new Error('The templates changed. Please select them again.');
+      const chosen=new Set(rows);
+      let moved=0;
+      const next=items.map(t=>{
+        if(!chosen.has(t) || t.divider || (t.collection||'')===name) return t;
+        moved++;
+        if(name) return {...t,collection:name};
+        const {collection,...unfiled}=t;
+        return unfiled;
+      });
+      if(moved) commit(next);
+      return moved;
+    },
     append(entries) {
       const rows = entries.map(identify);
       commit(items.concat(rows));
