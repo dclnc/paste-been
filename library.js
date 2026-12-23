@@ -38,18 +38,25 @@ function readCollections(entries) {
 // and keep local names and styles when merging a backup into an existing library.
 function mergeCollections(base, incoming, templates) {
   const groups=new Map(base.map(group=>[collectionKey(group.name),group]));
+  // Many templates share a few names, so normalise each distinct name once.
+  const resolved=new Map();
   for(const group of incoming) {
     const key=collectionKey(group.name);
     if(!groups.has(key)) groups.set(key,group);
   }
   for(const item of templates) {
     if(!item.collection) continue;
-    const key=collectionKey(item.collection);
-    if(!groups.has(key)) {
-      const preset=defaultCollections.find(g=>collectionKey(g.name)===key);
-      groups.set(key,preset || {name:item.collection,icon:'folder',theme:0});
+    let name=resolved.get(item.collection);
+    if(!name) {
+      const key=collectionKey(item.collection);
+      if(!groups.has(key)) {
+        const preset=defaultCollections.find(g=>collectionKey(g.name)===key);
+        groups.set(key,preset || {name:item.collection,icon:'folder',theme:0});
+      }
+      name=groups.get(key).name;
+      resolved.set(item.collection,name);
     }
-    item.collection=groups.get(key).name;
+    item.collection=name;
   }
   return [...groups.values()];
 }
@@ -92,16 +99,38 @@ function openLibrary(getStorage) {
   let collectionRaw, groups=[], collectionError='';
   const identify = item => ({...item, id: ++serial});
   const records = rows => rows.map(({id, ...item}) => item);
+  // Rows are replaced rather than changed, so each one is encoded only once.
+  // Joining them gives exactly what JSON.stringify(records(rows)) would.
+  const encodedRows = new WeakMap();
+  function encodeRow(row) {
+    let text = encodedRows.get(row);
+    if (text === undefined) {
+      const {id, ...item} = row;
+      encodedRows.set(row, text = JSON.stringify(item));
+    }
+    return text;
+  }
+  const encode = rows => '[' + rows.map(encodeRow).join(',') + ']';
   // A row keeps its ID across a reload while its title and text are unchanged
   // at the same position, so open previews and selections stay attached.
   const same = (a, b) => a && b && !a.divider === !b.divider && a.title === b.title && a.text === b.text;
+  // Keep the row object itself when nothing changed, so work cached for it is reused.
+  const unchanged = (a, b) => ['color','collection','star','uses','last'].every(key => (a[key] || '') === (b[key] || ''));
+  const keep = (item, old) => !same(item, old) ? identify(item) : unchanged(item, old) ? old : {...item, id: old.id};
+  // The snapshot can be as large as the library. Read it only when needed.
+  function readBackup() {
+    if (backup === undefined) backup = storage.getItem(BACKUP_KEY);
+    return backup;
+  }
   function load(previous = []) {
-    raw = undefined;
+    const loaded = raw;
+    raw = backup = undefined;
     try {
       storage = getStorage();
       const nextRaw = storage.getItem(LIBRARY_KEY);
       raw = nextRaw;
-      backup = storage.getItem(BACKUP_KEY);
+      // One save can announce itself once per key. Parse the library only once.
+      if (loaded !== undefined && !error && loaded === nextRaw && storage.getItem(COLLECTION_KEY) === collectionRaw) return;
       const rows = nextRaw === null ? [] : readItems(JSON.parse(nextRaw));
       const nextCollectionRaw = storage.getItem(COLLECTION_KEY);
       // Damaged collection settings must not hide the templates. Rebuild the
@@ -115,7 +144,7 @@ function openLibrary(getStorage) {
         }
       }
       const nextGroups = mergeCollections(base,[],rows);
-      items = rows.map((item, i) => same(item, previous[i]) ? {...item, id: previous[i].id} : identify(item));
+      items = rows.map((item, i) => keep(item, previous[i]));
       collectionRaw = nextCollectionRaw;
       groups = nextGroups;
       collectionError = problem;
@@ -139,11 +168,11 @@ function openLibrary(getStorage) {
     if (storage.getItem(LIBRARY_KEY) !== raw || storage.getItem(COLLECTION_KEY)!==collectionRaw) {
       throw new Error('Your library changed in another tab. Keep a copy of any unsaved edits, then reload.');
     }
-    if (next!==items && raw !== null && backup === null) {
+    if (next!==items && raw !== null && readBackup() === null) {
       storage.setItem(BACKUP_KEY, raw);
       backup = raw;
     }
-    const encoded = next===items ? raw : JSON.stringify(records(next));
+    const encoded = next===items ? raw : encode(next);
     const catalog = nextGroups===groups ? collectionRaw : JSON.stringify(nextGroups);
     // Save collection metadata first. If the template write fails, undo the
     // metadata change. Never remove a template when removing a collection.
@@ -168,7 +197,9 @@ function openLibrary(getStorage) {
     get collections() { return groups; },
     get error() { return error; },
     get raw() { return raw; },
-    get backup() { return backup; },
+    get backup() {
+      try { return readBackup(); } catch { return null; }
+    },
     get collectionError() { return collectionError; },
     get collectionRaw() { return collectionRaw; },
     // Replace damaged collection settings with the list rebuilt from templates.
@@ -212,8 +243,8 @@ function openLibrary(getStorage) {
     // Returns how many templates changed collection.
     assign(rows,name) {
       if(name && !groups.some(g=>g.name===name)) throw new Error('Collection not found. Choose another collection.');
-      if(rows.some(row=>!items.includes(row))) throw new Error('The templates changed. Please select them again.');
-      const chosen=new Set(rows);
+      const chosen=new Set(rows), present=new Set(items);
+      if(rows.some(row=>!present.has(row))) throw new Error('The templates changed. Please select them again.');
       let moved=0;
       const next=items.map(t=>{
         if(!chosen.has(t) || t.divider || (t.collection||'')===name) return t;

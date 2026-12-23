@@ -54,4 +54,6 @@ Serve the repository root as static files, including the JS and CSS files, `mani
 
 When changing bundled files, increment the shell version in `sw.js` and keep its file list up to date. New versions activate after all previous Paste Been tabs and app windows close.
 
+Lists reuse their rows, so code that changes a template must replace its object, as `library.js` does, rather than edit it in place. The Markdown parser loads after the first screen. The bundled fonts keep every character but only the weights the stylesheets use: DM Sans 400–700, Newsreader 480–660 and JetBrains Mono 550. Extend the font files before using others.
+
 Run `npm ci` and `npm test` with Node 20 or newer and Chrome installed. Set `CHROME_CHANNEL=msedge` to use Edge. The upgrade test reads the old HTML from Git commit `674ef9f` and serves both releases at the same intercepted test URL in a fresh browser context. It uses a test clipboard and synthetic templates.

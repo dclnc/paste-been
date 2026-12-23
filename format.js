@@ -37,8 +37,20 @@ const fill = text => {
     (kind.toLowerCase() === 'date' ? formatDate : formatTime)(now, f && f.trim()));
 };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const hasMd = !!(window.marked && window.DOMPurify);
-if (hasMd) {
+// Nothing on the first screen needs the Markdown parser or sanitiser, so they are
+// fetched once the library is on screen. Without them, text is shown as typed.
+let hasMd = false, markdown;
+const loadMarkdown = () => markdown ??= Promise.all(['assets/marked.umd.js', 'assets/purify.min.js'].map(src =>
+  new Promise(done => {
+    const script = document.createElement('script');
+    script.onload = script.onerror = done;
+    script.src = src;
+    document.head.append(script);
+  }))).then(setUpMarkdown);
+function setUpMarkdown() {
+  // Let the next copy or preview try again if a download failed.
+  if (!window.marked || !window.DOMPurify) return markdown = undefined;
+  hasMd = true;
   // Single line breaks are kept, as templates were plain text. Raw HTML is shown as typed,
   // so a placeholder like <name> stays visible.
   marked.use({ gfm: true, breaks: true, tokenizer: { html() {}, tag() {} } });
@@ -199,6 +211,7 @@ const enableTools = (box, ta) => {
 };
 
 const copyText = async text => {
+  if (!hasMd) await loadMarkdown();
   const html = toHtml(text);
   const rich = /<(?!\/?p>|br>)/.test(html);
   try {

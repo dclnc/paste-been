@@ -1,6 +1,6 @@
-@font-face{font-family:DM;src:url(assets/dm-sans.woff2);font-weight:100 900}
-@font-face{font-family:News;src:url(assets/newsreader.woff2);font-weight:200 800}
-@font-face{font-family:Jet;src:url(assets/jetbrains-mono.woff2);font-weight:100 800}
+@font-face{font-family:DM;src:url(assets/dm-sans.woff2);font-display:swap;font-weight:400 700}
+@font-face{font-family:News;src:url(assets/newsreader.woff2);font-display:swap;font-weight:480 660}
+@font-face{font-family:Jet;src:url(assets/jetbrains-mono.woff2);font-display:swap;font-weight:550}
 *{box-sizing:border-box}
 :root{color-scheme:only light}
 body{
@@ -207,7 +207,7 @@ html.sunrise {
   position: relative;
   border: 0;
 }
-.sunrise .result + .result::before {
+.sunrise .result.lined::before {
   content: "";
   position: absolute;
   inset: 0 22px auto;
@@ -220,12 +220,15 @@ html.sunrise {
 .sunrise .result:hover, .sunrise .search:focus-within + .matches .chosen { background: #f8f2e8 }
 .sunrise .copy:hover { background: #b5442410 }
 .sunrise .result .category { font-size: 13px }
-.sunrise .focus .center:has(.result:nth-child(5)) .search {
+.sunrise .focus .center.long .search {
   position: sticky;
   top: 12px;
   z-index: 1;
 }
 .sunrise .result { scroll-margin-top: 86px }
+/* Rows away from the screen keep their place without being laid out or painted. */
+.quick > .far { content-visibility: auto; contain-intrinsic-height: auto var(--row, 69px) }
+.quick > .divider { --row: 34px }
 
 .sunrise dialog { border: 1px solid var(--edge); box-shadow: 0 24px 90px #37210e30 }
 .sunrise dialog::backdrop, .sunrise .drawer .scrim { background: #3a2b194f; backdrop-filter: blur(5px) }
@@ -245,6 +248,7 @@ html.sunrise {
   .sunrise .focus h1 { margin: 26px 0 18px; font-size: 41px }
   .sunrise .focus .center header { margin-top: 18px }
   .sunrise .result .preview { padding-block: 12px }
+  .result { --row: 63px }
   .sunrise .focus .center { padding-bottom: 25px }
 }
 @media (max-width: 760px) {
@@ -257,9 +261,10 @@ html.sunrise {
   .sunrise .center .landscape { width: 125%; margin-left: -7% }
   .sunrise .result { padding: 0 10px }
   .sunrise .result .preview { padding: 12px 3px }
+  .result { --row: 58px }
   .sunrise .result .title { font-size: 15px }
   .sunrise .badge { width: 34px; height: 34px }
-  .sunrise .result + .result::before { inset-inline: 14px }
+  .sunrise .result.lined::before { inset-inline: 14px }
   .sunrise .result .copy { width: 40px; height: 40px }
   .sunrise #viewer { padding: 20px }
   .sunrise #viewer .stamp { margin: -10px -10px 14px }

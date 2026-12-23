@@ -8,7 +8,17 @@ let query='', filter='Frequent', current, editing, initialDraft, timer;
 // Selection mode: picked holds template IDs and survives searches and view changes.
 let picking=false, anchor, assignToNew=false;
 const picked=new Set();
-const findItem=id=>library.items.find(item=>item.id===Number(id));
+const itemsById=derive(()=>library.items,items=>new Map(items.map(item=>[item.id,item])));
+const findItem=id=>itemsById().get(Number(id));
+const counts=derive(()=>library.items,items=>{
+  const totals=new Map();
+  let all=0;
+  for(const t of items) if(!t.divider) {
+    all++;
+    totals.set(t.collection,(totals.get(t.collection)||0)+1);
+  }
+  return {all,totals};
+});
 
 function notify(message,announceOnly=false) {
   const notice=$('#notice');
@@ -29,13 +39,27 @@ function change(action,copied=false) {
     return false;
   }
 }
+const searchText=new WeakMap();
+function haystack(t) {
+  let text=searchText.get(t);
+  if(text===undefined) searchText.set(t,text=[t.title,t.text,t.collection].join(' ').toLowerCase());
+  return text;
+}
+let lastFilter={};
 function filtered() {
+  const items=library.items, group=activeGroup();
+  // Several steps of one click or key press need this list. Build it once.
+  if(lastFilter.items===items && lastFilter.group===group && lastFilter.query===query && lastFilter.filter===filter) return lastFilter.list;
+  const list=findMatches(items,group);
+  lastFilter={items,group,query,filter,list};
+  return list;
+}
+function findMatches(items,group) {
   const term=query.trim().toLowerCase();
-  const group=activeGroup();
-  const list=library.items.filter(t=>{
+  const list=items.filter(t=>{
     if(t.divider || (filter==='Starred' && !t.star) || (filter==='Recent' && !t.last)) return false;
     if(group && t.collection!==group.name) return false;
-    return !term || [t.title,t.text,t.collection].join(' ').toLowerCase().includes(term);
+    return !term || haystack(t).includes(term);
   });
   if(filter==='Recent') list.sort((a,b)=>b.last-a.last);
   if(filter==='Frequent') {
@@ -44,21 +68,118 @@ function filtered() {
   }
   return list;
 }
-function refreshMatches(list,newSection=false) {
-  const matches=$('.matches');
-  const previous=new Set([...matches.querySelectorAll('.result')].map(row=>row.dataset.id));
-  const focused=matches.contains(document.activeElement)?document.activeElement.dataset:null;
-  matches.innerHTML=focusResults(list);
-  if(focused?.do) {
-    const same=focused.arg?`[data-do="${focused.do}"][data-arg="${focused.arg}"]`:`[data-do="${focused.do}"]`;
-    matches.querySelector(same)?.focus({preventScroll:true});
+// Rows on screen, or hidden by a search and likely to return, by template ID.
+// Each kind of list draws its rows differently, so each keeps its own. A row is
+// drawn again only when something it shows has changed.
+const rowCaches={plain:new Map(),ordered:new Map(),picking:new Map()};
+let rowCache=rowCaches.plain;
+let cachedItems, chosenRow, headerMarkup='', shownIds=new Set();
+function rowFor(t,fresh) {
+  const group=groupFor(t.collection), on=picking && picked.has(t.id);
+  let entry=rowCache.get(t.id);
+  if(!fresh && entry && entry.t===t && entry.group===group && entry.on===on) return entry;
+  entry={t,group,on,el:null,lined:false,far:false};
+  rowCache.set(t.id,entry);
+  return entry;
+}
+// Bring the children of a list into line with the rows, moving as few as possible.
+let placed=[];
+function placeRows(quick,rows) {
+  const before=placed;
+  placed=rows;
+  const keep=new Set(rows);
+  // The usual case, such as a star or a tick: some rows were redrawn in place.
+  if(before.length===rows.length && rows.every((el,i)=>el===before[i] || (!el.isConnected && !keep.has(before[i])))) {
+    rows.forEach((el,i)=>{if(el!==before[i]) before[i].replaceWith(el);});
+    return;
   }
-  let delay=0;
-  for(const row of matches.querySelectorAll('.result')) {
-    if(!newSection && previous.has(row.dataset.id)) continue;
-    row.classList.add('arriving');
-    row.style.setProperty('--delay',Math.min(delay,90)+'ms');
-    delay+=newSection?24:12;
+  if(!before.some(el=>keep.has(el))) {
+    const fragment=document.createDocumentFragment();
+    for(const el of rows) fragment.append(el);
+    return quick.replaceChildren(fragment);
+  }
+  for(const el of before) if(!keep.has(el)) el.remove();
+  let next=quick.firstChild;
+  for(const el of rows) {
+    // When a single row moved down, take it out instead of shifting the rest.
+    if(next && next.nextSibling===el) {
+      next.classList.remove('arriving');
+      next.remove();
+      next=el;
+    }
+    if(el===next) next=next.nextSibling;
+    else {
+      // An animation would run again when its element is put back.
+      if(el.isConnected) el.classList.remove('arriving');
+      quick.insertBefore(el,next);
+    }
+  }
+}
+function choose(row) {
+  if(row===chosenRow) return;
+  chosenRow?.classList.remove('chosen');
+  row?.classList.add('chosen');
+  chosenRow=row;
+}
+function refreshMatches(list,newSection=false) {
+  const matches=$('.matches'), [header,quick]=matches.children;
+  const focused=matches.contains(document.activeElement)?document.activeElement:null;
+  const markup=resultsHeader(list);
+  if(markup!==headerMarkup) {
+    header.innerHTML=headerMarkup=markup;
+    header.hidden=!markup;
+  }
+  if(cachedItems!==library.items) {
+    for(const cache of Object.values(rowCaches)) {
+      for(const id of cache.keys()) if(!findItem(id)) cache.delete(id);
+    }
+    cachedItems=library.items;
+  }
+  const ordered=markup && manualOrder();
+  rowCache=rowCaches[ordered?'ordered':picking?'picking':'plain'];
+  const shown=ordered?library.items:markup?list:[];
+  if(!shown.length) {
+    quick.innerHTML=emptyState();
+    placed=[];
+    choose(null);
+    shownIds.clear();
+  } else {
+    // Rows further down than one screen appear without an entrance.
+    const entrances=Math.ceil(innerHeight/40);
+    const entries=shown.map((t,i)=>rowFor(t,newSection && i<entrances));
+    const missing=entries.filter(entry=>!entry.el);
+    if(missing.length) {
+      const template=document.createElement('template');
+      template.innerHTML=missing.map(entry=>result(entry.t,ordered)).join('');
+      const drawn=[...template.content.children];
+      missing.forEach((entry,i)=>{entry.el=drawn[i];});
+    }
+    let delay=0;
+    for(const {t,el} of entries.slice(0,entrances)) {
+      if(t.divider || (!newSection && shownIds.has(t.id))) continue;
+      el.classList.add('arriving');
+      el.style.setProperty('--delay',Math.min(delay,90)+'ms');
+      delay+=newSection?24:12;
+    }
+    shownIds=new Set(shown.map(t=>t.id));
+    // A line separates neighbouring templates. Sibling selectors would restyle
+    // the whole list for every change, so each row carries its own class.
+    entries.forEach((entry,i)=>{
+      const lined=i>0 && !entry.t.divider && !shown[i-1].divider;
+      if(entry.lined!==lined) entry.el.classList.toggle('lined',entry.lined=lined);
+      // Rows past the first screen are laid out only when scrolled near.
+      const far=i>=entrances;
+      if(entry.far!==far) entry.el.classList.toggle('far',entry.far=far);
+    });
+    placeRows(quick,entries.map(entry=>entry.el));
+    choose(rowCache.get(current)?.el);
+  }
+  // Long lists keep the search box in reach.
+  matches.parentElement.classList.toggle('long',shown.length>4 && !shown[4].divider);
+  if(focused?.dataset.do && document.activeElement!==focused) {
+    const {do:action,arg}=focused.dataset;
+    const same=arg?`[data-do="${action}"][data-arg="${arg}"]`:`[data-do="${action}"]`;
+    matches.querySelector(same)?.focus({preventScroll:true});
   }
 }
 function updatePrint() {
@@ -96,10 +217,15 @@ function render() {
   const newSection=!selected || filterValue(selected)!==filter;
   for(const button of app.querySelectorAll('nav [data-do=filter],nav [data-do=group]')) {
     const value=filterValue(button);
-    button.classList.toggle('active',value===filter);
-    button.setAttribute('aria-pressed',String(value===filter));
+    const pressed=String(value===filter);
+    if(button.getAttribute('aria-pressed')!==pressed) {
+      button.classList.toggle('active',value===filter);
+      button.setAttribute('aria-pressed',pressed);
+    }
     const count=button.querySelector('small');
-    if(count) count.textContent=library.items.filter(t=>!t.divider && (value==='All'||button.dataset.arg===t.collection)).length;
+    if(!count) continue;
+    const total=String(value==='All'?counts().all:counts().totals.get(button.dataset.arg)||0);
+    if(count.textContent!==total) count.textContent=total;
   }
   updatePrint();
   if($('#search').value!==query) $('#search').value=query;
@@ -127,19 +253,18 @@ function moveSelection(step) {
   const list=filtered();
   if(!list.length) return;
   current=list[(list.findIndex(t=>t.id===current)+step+list.length)%list.length].id;
-  for(const row of app.querySelectorAll('.result')) {
-    row.classList.toggle('chosen',row.dataset.id===String(current));
-  }
-  $('.result.chosen')?.scrollIntoView({block:'nearest'});
+  choose(rowCache.get(current)?.el);
+  chosenRow?.scrollIntoView({block:'nearest'});
 }
 
-let viewing;
+let viewing, clock;
 function refreshDates() {
   if(!viewer.open || document.hidden) return;
   const text=fill(viewing.text);
-  if(text!==viewing.rendered) {
+  if(text!==viewing.rendered || viewing.formatted!==hasMd) {
     const prose=viewer.querySelector('.prose');
     prose.innerHTML=toHtml(text);
+    viewing.formatted=hasMd;
     // Arabic or Hebrew paragraphs read right to left in the preview. Copied
     // HTML is left as it was so plain templates still paste as plain text.
     for(const block of prose.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,blockquote,td,th')) block.dir='auto';
@@ -155,11 +280,15 @@ function openPreview(t) {
     <footer>${btn('edit','pen-line','Edit',t.id,'standard',true)}${copy(t,true)}</footer>`;
   viewer.showModal();
   refreshDates();
+  if(!hasMd) loadMarkdown().then(refreshDates);
   viewer.scrollTop=0;
+  // Only a preview with a live date or time needs to keep checking the clock.
+  clearInterval(clock);
+  if(/\{(date|time)[:}]/i.test(t.text)) clock=setInterval(refreshDates,1000);
 }
+viewer.addEventListener('close',()=>{if(!viewer.open) clearInterval(clock);});
 document.addEventListener('visibilitychange',refreshDates);
 window.addEventListener('focus',refreshDates);
-setInterval(refreshDates,1000);
 
 const draft=()=>({title:fields.title.value,text:fields.body.value,collection:fields.group.value,color:fields.color.value});
 const dirty=()=>editor.open && JSON.stringify(draft())!==JSON.stringify(initialDraft);
@@ -349,7 +478,7 @@ form.onsubmit=e=>{
   editor.close();
   if(!filtered().some(t=>t.id===current)) {filter='All';query='';}
   render();
-  $('.chosen')?.scrollIntoView({block:'nearest'});
+  chosenRow?.scrollIntoView({block:'nearest'});
   notify('Template saved');
 };
 const feedbackTimers=new WeakMap();
@@ -560,18 +689,29 @@ app.addEventListener('pointerdown',e=>{
   const row=handle.closest('[data-id]');
   const rows=[...row.parentElement.children];
   const from=rows.indexOf(row);
-  let target=from, y=e.clientY, frame;
+  let target=from, y=e.clientY, frame, measured;
   function track() {
     const speed=y<70?-10:y>innerHeight-70?10:0;
     if(speed) window.scrollBy(0,speed);
+    frame=requestAnimationFrame(track);
+    // Measure only after the pointer or the page has moved.
+    const position=y+scrollY;
+    if(position===measured) return;
+    measured=position;
+    // Rows are in order down the page, so halve the range to find the pointer.
+    let low=0, high=rows.length-1;
+    while(low<high) {
+      const middle=(low+high)>>1;
+      if(rows[middle].getBoundingClientRect().bottom>y) high=middle;
+      else low=middle+1;
+    }
+    if(low===target) return;
     rows[target].classList.remove('target','before');
-    const index=rows.findIndex(el=>el.getBoundingClientRect().bottom>y);
-    target=index<0?rows.length-1:index;
+    target=low;
     if(target!==from) {
       rows[target].classList.add('target');
       rows[target].classList.toggle('before',target<from);
     }
-    frame=requestAnimationFrame(track);
   }
   handle.setPointerCapture(e.pointerId);
   document.body.classList.add('dragging');
@@ -593,13 +733,17 @@ const sidebarKey='paste-been:sidebar-width';
 const resize=$('#resize');
 let preferredWidth=0;
 try { preferredWidth=Number(localStorage.getItem(sidebarKey)) || 0; } catch {}
+let shownWidth, shownMax;
 function setWidth(value=preferredWidth,save=false) {
   const max=Math.max(210,Math.min(480,innerWidth-480));
   const width=Math.round(Math.min(max,Math.max(210,value||Math.min(282,Math.max(235,innerWidth*.19)))));
-  document.body.style.setProperty('--sidebar',width+'px');
-  resize.setAttribute('aria-valuemin','210');
-  resize.setAttribute('aria-valuemax',max);
-  resize.setAttribute('aria-valuenow',width);
+  // Changing the property restyles the whole page, so skip it when a resize
+  // only changed the height, as phone address bars do.
+  if(width!==shownWidth) {
+    document.body.style.setProperty('--sidebar',width+'px');
+    resize.setAttribute('aria-valuenow',shownWidth=width);
+  }
+  if(max!==shownMax) resize.setAttribute('aria-valuemax',shownMax=max);
   if(save) {
     preferredWidth=value?width:0;
     try {localStorage.setItem(sidebarKey,String(preferredWidth));} catch {notify('Sidebar width could not be saved.');}
@@ -620,3 +764,4 @@ resize.onkeydown=e=>{
 resize.ondblclick=()=>setWidth(0,true);
 window.addEventListener('resize',()=>setWidth());
 setWidth();
+resize.setAttribute('aria-valuemin','210');
