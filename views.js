@@ -1,14 +1,32 @@
 const paperTones=['#b54424','#486976','#526644','#986327'];
 const themeNames=['Sunset','Coast','Forest','Autumn'];
-const groupFor=name=>library.collections.find(g=>g.name===name);
+// The library replaces its lists instead of changing them, so anything worked
+// out from a list stays valid until that list is a different object.
+function derive(source,build) {
+  let from, value;
+  return ()=>{
+    const list=source();
+    if(list!==from) {value=build(list); from=list;}
+    return value;
+  };
+}
+const groupsByName=derive(()=>library.collections,groups=>new Map(groups.map(g=>[g.name,g])));
+const groupFor=name=>groupsByName().get(name);
 // Prefix collection filters so names like "All" or "Recent" remain valid.
 const groupFilter=name=>'collection:'+name;
-const activeGroup=()=>library.collections.find(g=>groupFilter(g.name)===filter);
+const activeGroup=()=>filter.startsWith('collection:')?groupFor(filter.slice('collection:'.length)):undefined;
 const filterValue=button=>button.dataset.do==='group'?groupFilter(button.dataset.arg):button.dataset.arg;
 const join=(list,fn)=>list.map(fn).join('');
 // Spaces alone do not count as a search.
 const searching=()=>!!query.trim();
-const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${icons[name]||''}</svg>`;
+const iconMarkup=new Map();
+function icon(name,size=18) {
+  const key=name+size;
+  let markup=iconMarkup.get(key);
+  if(!markup) iconMarkup.set(key,markup=drawIcon(name,size));
+  return markup;
+}
+const drawIcon=(name,size)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${icons[name]||''}</svg>`;
 function btn(action,symbol,label,arg='',cls='',show=false) {
   return `<button class="${cls}" data-do="${action}" data-arg="${arg}" title="${esc(label)}" aria-label="${esc(label)}">${symbol?icon(symbol):''}${show?esc(label):''}</button>`;
 }
@@ -16,7 +34,13 @@ const brand=()=>`<a class="brand" href="index.html" data-do="filter" data-arg="F
 const add=()=>`<button class="primary new" data-do="edit" aria-label="New template">${icon('plus')}<span>New template</span></button>`;
 const star=t=>btn('star','star',t.star?'Unstar':'Star',t.id,t.star?'lit':'');
 const copy=(t,show=false)=>btn('copy','copy','Copy',t.id,show?'primary':'copy',show);
+const labels=new WeakMap();
 function labelFor(t) {
+  let label=labels.get(t);
+  if(label===undefined) labels.set(t,label=findLabel(t));
+  return label;
+}
+function findLabel(t) {
   if(t.title.trim()) return t.title.trim();
   for(const line of t.text.split('\n')) {
     const first=plainLine(line.slice(0,500));
@@ -102,7 +126,7 @@ function shell() {
         <kbd>${MOD==='⌘'?'⌘ K':'Ctrl K'}</kbd>
         <button data-do="clear" aria-label="Clear search" hidden>${icon('x')}</button>
       </div>
-      <div class="matches"></div>
+      <div class="matches"><header hidden></header><div class="quick"></div></div>
     </div>
     <div class="selectbar" role="region" aria-label="Selected templates" hidden>
       <strong id="pick-count" aria-live="polite">0 selected</strong>
@@ -132,16 +156,17 @@ function result(t,ordered) {
   // While selecting, a row toggles its checkbox instead of opening a preview.
   if(picking) {
     const on=picked.has(t.id);
-    return `<div class="result ${on?'picked':''} ${t.id===current?'chosen':''}" data-id="${t.id}">
+    return `<div class="result ${on?'picked':''}" data-id="${t.id}">
     <button class="preview pick" data-do="pick" data-arg="${t.id}" role="checkbox" aria-checked="${on}" title="${label}">
       <span class="tick">${icon(on?'square-check':'square',20)}</span>${badge(t)}<span class="title" dir="auto">${label}</span>${category(t)}</button></div>`;
   }
-  return `<div class="result ${t.id===current?'chosen':''}" data-id="${t.id}">
+  return `<div class="result" data-id="${t.id}">
     ${grip}<button class="preview" data-do="preview" data-arg="${t.id}" title="${label}">${badge(t)}<span class="title" dir="auto">${label}</span>${category(t)}</button>${copy(t)}</div>`;
 }
-function focusResults(list) {
-  if(library.error || (!library.items.length && !activeGroup())) return `<div class="quick">${emptyState()}</div>`;
-  const ordered=filter==='All' && !searching() && !picking;
+const manualOrder=()=>filter==='All' && !searching() && !picking;
+function resultsHeader(list) {
+  if(library.error || (!library.items.length && !activeGroup())) return '';
+  const ordered=manualOrder();
   const home=list.some(t=>t.uses)?'Frequently used':'Your templates';
   const heading=searching()?'Search results':filter==='All'?'All templates':filter==='Frequent'?home:esc(activeGroup()?.name || filter);
   let action=ordered?btn('divider','plus','Divider','','',true):`<button data-do="filter" data-arg="All">View all ${icon('arrow-right',15)}</button>`;
@@ -151,9 +176,7 @@ function focusResults(list) {
   } else if(list.length) {
     action=`<button data-do="select-mode" title="Select templates to add to a collection">${icon('list-checks',15)}Select</button>`+action;
   }
-  const rows=ordered?library.items:list;
-  return `<header><h3>${heading}</h3><span class="actions">${action}</span></header>
-    <div class="quick">${join(rows,t=>result(t,ordered))||emptyState()}</div>`;
+  return `<h3>${heading}</h3><span class="actions">${action}</span>`;
 }
 function libraryPanel() {
   const download=library.error

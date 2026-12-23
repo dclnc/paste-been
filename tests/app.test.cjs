@@ -519,3 +519,76 @@ test('PWA installs at the project path and opens the same library offline',async
   assert.equal(await p.innerText('.result .title'),'Saved offline');
   assert.equal(await p.evaluate(()=>document.fonts.check('16px DM')),true);
 });
+
+test('long lists redraw only the rows that changed and match a full redraw',async t=>{
+  const p=await newPage(t);
+  await p.goto(fileURL);
+  await p.evaluate(key=>localStorage.setItem(key,JSON.stringify(Array.from({length:120},(_,i)=>
+    i===4?{divider:true}:{title:'T '+i,text:'text '+i%13,collection:['Email','Meetings'][i%3]}))),key);
+  await p.reload();
+  const result=await p.evaluate(()=>{
+    const quick=document.querySelector('.quick'), sticky=()=>document.querySelector('.center').classList.contains('long');
+    const redrawn=action=>{
+      const before=new Set(quick.children);
+      action();
+      return [...quick.children].filter(el=>!before.has(el)).length;
+    };
+    const order=()=>[...quick.children].map(el=>Number(el.dataset.id)).join()===
+      (manualOrder()?library.items:filtered()).map(t=>t.id).join();
+    resetView('All');
+    const out={divider:sticky(),far:quick.querySelectorAll('.far').length>0};
+    out.star=redrawn(()=>{library.update(library.items[50],{star:true});render();});
+    out.move=redrawn(()=>{library.move(2,90);render();});
+    out.moved=order();
+    out.sticky=sticky();
+    query='text 1'; render();
+    out.search=order();
+    out.refine=redrawn(()=>{query='text 11';render();});
+    out.refined=order();
+    query=''; render();
+    out.cleared=order();
+    setPicking(true);
+    out.tick=redrawn(()=>togglePick(library.items[60].id));
+    out.lines=[...quick.children].every((el,i,all)=>el.classList.contains('lined')===(i>0 && all[i-1].matches('.result') && el.matches('.result')));
+    return out;
+  });
+  assert.deepEqual(result,{divider:false,far:true,star:1,move:0,moved:true,sticky:true,search:true,refine:0,refined:true,
+    cleared:true,tick:1,lines:true});
+});
+
+test('copying before the Markdown parser has loaded still copies formatted text',async t=>{
+  const p=await newPage(t);
+  let release;
+  const held=new Promise(resolve=>{release=resolve;});
+  await p.route('http://localhost/paste-been/**',async route=>{
+    const file=route.request().url().slice('http://localhost/paste-been/'.length);
+    if(file.endsWith('marked.umd.js')) await held;
+    await route.fulfill({path:path.join(root,file)});
+  });
+  await p.addInitScript(key=>localStorage.setItem(key,'["**Bold**"]'),key);
+  await p.goto('http://localhost/paste-been/index.html',{waitUntil:'commit'});
+  await p.click('.result .copy');
+  await p.click('.result .preview');
+  assert.equal(await p.locator('.prose strong').count(),0);
+  assert.equal(await p.evaluate(()=>window.rich),undefined);
+  release();
+  await p.waitForSelector('.prose strong');
+  await p.waitForFunction(()=>window.rich==='<p><strong>Bold</strong></p>\n');
+});
+
+test('live dates keep updating only while a preview needs them',async t=>{
+  const p=await newPage(t);
+  await p.clock.install({time:new Date(2026,0,1,9,0,0)});
+  await p.goto(fileURL);
+  await p.evaluate(key=>localStorage.setItem(key,JSON.stringify(['{time:HH:mm:ss}'])),key);
+  await p.reload();
+  await p.click('.preview');
+  const first=await p.innerText('.prose');
+  await p.clock.runFor(3000);
+  assert.notEqual(await p.innerText('.prose'),first);
+  await p.keyboard.press('Escape');
+  await p.evaluate(()=>new Promise(resolve=>queueMicrotask(resolve)));
+  const closed=await p.evaluate(()=>viewing.rendered);
+  await p.clock.runFor(3000);
+  assert.equal(await p.evaluate(()=>viewing.rendered),closed);
+});

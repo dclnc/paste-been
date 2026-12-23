@@ -18,9 +18,11 @@ function landscape(seed) {
   ][seed===6?3:seed%3];
   const [sky,sun]=inks;
   const cx=220+random()*360;
+  // Two decimals are far finer than a pixel here and keep the markup short.
+  const at=n=>Math.round(n*100)/100;
   let drawing=`<rect width="800" height="200" fill="${sky}"/><g class="sun"><circle cx="${cx}" cy="87" r="49" fill="${sun}"/>`;
   drawing+=`<g class="rays" stroke="${sun}" opacity=".32" stroke-width=".65">${series(11,i=>`<circle cx="${cx}" cy="87" r="${56+i*7}"/>`)}</g></g>`;
-  drawing+=series(110,()=>`<path stroke="${sun}" opacity=".21" stroke-width=".8" d="M${random()*800} ${random()*110}h${random()*45}"/>`);
+  drawing+=`<path stroke="${sun}" opacity=".21" stroke-width=".8" d="${series(110,()=>`M${at(random()*800)} ${at(random()*110)}h${at(random()*45)}`)}"/>`;
   for(let k=0;k<4;k++) {
     let path='M0 200', trees='';
     for(let x=0;x<=800;x+=2) {
@@ -29,13 +31,19 @@ function landscape(seed) {
       path+=`L${x} ${y}`;
       if(k>=2 && (x>cx+105 || x<cx-115)) {
         const h=random()**3*(k===3?48:16)+2;
-        trees+=`M${x} ${y-h} l${h*.17} ${h+5}h-${h*.34}Z`;
+        trees+=`M${x} ${at(y-h)}l${at(h*.17)} ${at(h+5)}h-${at(h*.34)}Z`;
       }
     }
     drawing+=`<path class="ridge ridge-${k}" fill="${inks[k+2]}" d="${path}L800 200Z${trees}"/>`;
     if(k===1) {
       drawing+=`<path fill="${inks[2]}" d="M0 147H800V200H0Z"/>`;
-      drawing+='<g class="reflections">'+series(140,()=>`<path stroke="${sun}" opacity="${random()*.6}" d="M${cx+(random()-.5)*335} ${147+random()*48}h${random()*37}"/>`)+'</g>';
+      // Ripples of nearly the same strength share one path: 12 elements rather than 140.
+      const ripples=Array(12).fill('');
+      for(let i=0;i<140;i++) {
+        const strength=Math.floor(random()*12);
+        ripples[strength]+=`M${at(cx+(random()-.5)*335)} ${at(147+random()*48)}h${at(random()*37)}`;
+      }
+      drawing+=`<g class="reflections" stroke="${sun}">${series(12,i=>`<path opacity="${at(i*.05+.025)}" d="${ripples[i]}"/>`)}</g>`;
     }
   }
   drawing+='<g class="flock">'+series(5,i=>`<path d="M${cx-134+i*19} ${50+Math.cos(i*4)*13}q6 0 8 4q2 -5 8 -6" stroke="${inks[5]}" stroke-width="1.3"/>`)+'</g>';

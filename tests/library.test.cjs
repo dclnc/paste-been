@@ -193,3 +193,21 @@ test('assigning many templates files them in one write and skips dividers',()=>{
   lib.update(stale,{star:true});
   assert.throws(()=>lib.assign([stale],'Email'),/select them again/);
 });
+test('saved rows are encoded exactly as before, and a reload keeps unchanged row objects',()=>{
+  const store=mock(before);
+  const lib=openLibrary(()=>store), other=openLibrary(()=>store);
+  lib.update(lib.items[1],{star:true,note:undefined});
+  lib.move(0,3);
+  lib.update(lib.items[2],{star:false});
+  assert.equal(store.getItem(key),JSON.stringify(lib.items.map(({id,...item})=>item)));
+  other.reload();
+  const rows=other.items;
+  other.reload();
+  assert.equal(other.items,rows);
+  lib.update(lib.items[4],{uses:1});
+  other.reload();
+  assert.equal(other.items[3],rows[3]);
+  assert.notEqual(other.items[4],rows[4]);
+  assert.equal(other.items[4].id,rows[4].id);
+  assert.equal(other.backup,before);
+});

@@ -50,7 +50,11 @@ window.addEventListener('appinstalled',()=>{
 standalone.addEventListener('change',showInstallInfo);
 showInstallInfo();
 if(hosted && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{
+  // Caching the app for offline use can wait until the page itself has loaded.
+  const register=()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{
     notify('Offline access is unavailable. Try reloading while online.');
   });
+  if(document.readyState==='complete') register();
+  else window.addEventListener('load',register,{once:true});
 }
+loadMarkdown();

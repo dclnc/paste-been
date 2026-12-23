@@ -10,8 +10,22 @@
 <link rel="icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<script>
+// Fetch the fonts used on the first screen early. Local files cannot be preloaded.
+if(location.protocol!=='file:') for(const name of ['dm-sans','newsreader']) {
+  document.head.append(Object.assign(document.createElement('link'),
+    {rel:'preload',as:'font',type:'font/woff2',crossOrigin:'',href:'assets/'+name+'.woff2'}));
+}
+</script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="motion.css">
+<script defer src="assets/icons.js"></script>
+<script defer src="format.js"></script>
+<script defer src="art.js"></script>
+<script defer src="library.js"></script>
+<script defer src="views.js"></script>
+<script defer src="app.js"></script>
+<script defer src="install.js"></script>
 </head>
 <body class="focus">
 <div id="app"></div>
@@ -35,14 +49,5 @@
 <dialog id="group-dialog" aria-labelledby="group-heading"></dialog>
 <input type="file" id="file" accept="application/json,.json" hidden>
 <div id="notice" role="status"></div>
-<script src="assets/marked.umd.js"></script>
-<script src="assets/purify.min.js"></script>
-<script src="assets/icons.js"></script>
-<script src="format.js"></script>
-<script src="art.js"></script>
-<script src="library.js"></script>
-<script src="views.js"></script>
-<script src="app.js"></script>
-<script src="install.js"></script>
 </body>
 </html>
