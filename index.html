@@ -1,48 +1,40 @@
 <!doctype html>
-<html lang="en" class="sunrise">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only">
-<meta name="theme-color" content="#f3f0e9">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#18181a">
 <meta name="apple-mobile-web-app-title" content="Paste Been">
 <title>Paste Been</title>
 <link rel="icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<script>
-// Fetch the fonts used on the first screen early. Local files cannot be preloaded.
-if(location.protocol!=='file:') for(const name of ['dm-sans','newsreader']) {
-  document.head.append(Object.assign(document.createElement('link'),
-    {rel:'preload',as:'font',type:'font/woff2',crossOrigin:'',href:'assets/'+name+'.woff2'}));
-}
-</script>
+<link rel="stylesheet" href="app-style.css">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="motion.css">
 <script defer src="assets/icons.js"></script>
 <script defer src="format.js"></script>
-<script defer src="art.js"></script>
 <script defer src="library.js"></script>
 <script defer src="views.js"></script>
 <script defer src="app.js"></script>
 <script defer src="install.js"></script>
 </head>
-<body class="focus">
+<body>
 <div id="app"></div>
 <dialog id="viewer" aria-label="Template preview"></dialog>
 <dialog id="editor" aria-label="Template editor">
   <form id="editForm">
-    <header><strong id="editorHeading"></strong><button type="button" data-do="close" title="Close" aria-label="Close">✕</button></header>
-    <input name="title" dir="auto" placeholder="Template title (optional)" aria-label="Template title">
+    <header><h1 id="editorHeading"></h1></header>
+    <input class="field" name="title" dir="auto" placeholder="Title (optional)" aria-label="Template title">
     <div class="tools" role="toolbar" aria-label="Formatting"></div>
-    <textarea dir="auto" aria-label="Template text" name="body" placeholder="Write a template…"></textarea>
-    <div class="options"><select name="group" aria-label="Collection"></select>
-      <select name="color" aria-label="Colour"></select>
-      <button type="button" data-do="date">+ Date</button>
-      <button type="button" data-do="time">+ Time</button>
+    <textarea class="field" dir="auto" aria-label="Template text" name="body" placeholder="Template text"></textarea>
+    <div class="options"><select class="field" name="group" aria-label="Collection"></select>
+      <select class="field" name="color" aria-label="Colour"></select>
+      <button class="btn" type="button" data-do="date" title="Insert the current date">+ Date</button>
+      <button class="btn" type="button" data-do="time" title="Insert the current time">+ Time</button>
     </div>
-    <footer><button id="delete" aria-label="Delete template" title="Delete template" type="button" data-do="delete"></button>
-    <span class="grow"></span><button type="button" data-do="close">Cancel</button><button class="primary" type="submit">Save template</button></footer>
+    <footer><button class="btn icon-only" id="delete" aria-label="Delete template" title="Delete template" type="button" data-do="delete"></button>
+    <span class="grow"></span><button class="btn" type="button" data-do="close">Cancel</button><button class="btn primary" type="submit">Save template</button></footer>
   </form>
 </dialog>
 <dialog id="help" aria-label="Library and help"></dialog>

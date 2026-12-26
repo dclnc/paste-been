@@ -1,0 +1,106 @@
+/* App style for web pages and browser extensions. Colours must match wpf/AppStyle.xaml; scripts/check.ps1 verifies it. */
+:root {
+  color-scheme: dark;
+  --bg: #18181a;
+  --raised: #222225;
+  --control: #2c2c30;
+  --selected: #3b3b40;
+  --line: #2b2b2e;
+  --track: #6b6b72;
+  --text: #e8e8ea;
+  --muted: #a0a0a7;
+  --accent: #f0903f;
+  --on-accent: #1c1006;
+  --danger: #f2666a;
+  --success: #5bb98c;
+  --warning: #edbd4a;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --radius: 8px;
+  --radius-large: 14px;
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); accent-color: var(--accent); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::placeholder { color: var(--muted); opacity: 1; }
+:disabled { opacity: .45; cursor: default !important; }
+h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 32px; }
+h2 { margin: 24px 0 4px; font-size: 13px; font-weight: 600; }
+.quiet { margin: 0; color: var(--muted); }
+.error { margin: 8px 0 0; color: var(--danger); }
+:where(label:has(> :is([type=checkbox], [type=radio]))) { display: inline-flex; align-items: center; gap: 10px; }
+:where([type=checkbox], [type=radio]) { width: 16px; height: 16px; margin: 0; }
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Layout */
+.app { display: grid; grid-template-columns: 176px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--line); }
+.sidebar :is(a, button) { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius); background: none; color: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.sidebar :is(a, button):hover { background: var(--raised); }
+.sidebar [aria-current] { background: var(--control); }
+.page { padding: 20px 24px; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 48px; padding-block: 7px; }
+.row + .row { border-top: 1px solid var(--line); }
+.actions { display: flex; align-items: center; gap: 8px; }
+.popup { width: 270px; padding: 14px 16px; }
+
+/* Buttons and fields */
+.btn, .field { min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius); background: var(--control); }
+.btn { cursor: pointer; white-space: nowrap; }
+.btn:hover:enabled { background: var(--selected); }
+.btn.primary { background: var(--text); color: var(--bg); }
+.btn.primary:hover:enabled { background: #fff; }
+.btn.icon-only { display: inline-grid; place-items: center; width: 32px; padding: 0; background: none; }
+.btn.icon-only:hover:enabled { background: var(--selected); }
+.field { width: 200px; max-width: 100%; }
+.field[aria-invalid=true] { outline: 1.5px solid var(--danger); }
+textarea.field { width: 100%; min-height: 72px; padding-block: 7px; resize: vertical; }
+select.field { appearance: none; padding-right: 32px; cursor: pointer;
+  background: var(--control) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a0a0a7' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center / 16px; }
+
+/* One choice of two to four: <fieldset class="segments"> of <label><input type="radio"><span> */
+.segments { display: flex; margin: 0; padding: 3px; border: 0; border-radius: 10px; background: var(--raised); }
+.segments label { position: relative; }
+.segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.segments span { display: block; padding: 5px 14px; border-radius: 7px; color: var(--muted); }
+.segments label:hover span { color: var(--text); }
+.segments :checked + span { background: var(--selected); color: var(--text); }
+.segments :focus-visible + span { outline: 2px solid var(--accent); }
+
+/* On/off setting: <input type="checkbox" role="switch"> */
+input[role=switch] { appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 10px; background: var(--track); cursor: pointer; transition: background .12s; }
+input[role=switch]::before { content: ""; display: block; width: 14px; height: 14px; margin: 3px; border-radius: 50%; background: var(--text); transition: transform .12s; }
+input[role=switch]:checked { background: var(--accent); }
+input[role=switch]:checked::before { transform: translateX(16px); background: var(--on-accent); }
+
+/* Slider. app-style.js keeps --fill in step with the value; Firefox does not need it. */
+input[type=range] { appearance: none; width: 200px; max-width: 100%; height: 32px; margin: 0; border-radius: var(--radius); background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--track) var(--fill, 0%)); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--text); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--text); }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; }
+th, td { height: 40px; padding: 0 12px 0 0; border-bottom: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-weight: 400; }
+
+/* Tooltip: <button class="tip" aria-label="..."><svg class="icon"><span role="tooltip"> */
+.tip { position: relative; display: inline-flex; vertical-align: middle; padding: 4px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: help; }
+.tip [role=tooltip] { position: absolute; z-index: 1; left: 50%; bottom: calc(100% + 4px); translate: -50%; width: max-content; max-width: 220px; padding: 7px 10px; border-radius: var(--radius); background: var(--selected); color: var(--text); text-align: left; visibility: hidden; }
+.tip:is(:hover, :focus-visible) [role=tooltip] { visibility: visible; }
+
+dialog { padding: 20px 24px; border: 1px solid var(--selected); border-radius: var(--radius-large); background: var(--bg); color: var(--text); }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+
+@media (max-width: 620px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .sidebar { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .page { padding: 16px; }
+  .row { flex-wrap: wrap; }
+}
+@media (pointer: coarse) { .btn, .field, .sidebar :is(a, button) { min-height: 44px; } .field { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } }

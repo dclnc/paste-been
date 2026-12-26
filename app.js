@@ -10,15 +10,6 @@ let picking=false, anchor, assignToNew=false;
 const picked=new Set();
 const itemsById=derive(()=>library.items,items=>new Map(items.map(item=>[item.id,item])));
 const findItem=id=>itemsById().get(Number(id));
-const counts=derive(()=>library.items,items=>{
-  const totals=new Map();
-  let all=0;
-  for(const t of items) if(!t.divider) {
-    all++;
-    totals.set(t.collection,(totals.get(t.collection)||0)+1);
-  }
-  return {all,totals};
-});
 
 function notify(message,announceOnly=false) {
   const notice=$('#notice');
@@ -73,11 +64,11 @@ function findMatches(items,group) {
 // drawn again only when something it shows has changed.
 const rowCaches={plain:new Map(),ordered:new Map(),picking:new Map()};
 let rowCache=rowCaches.plain;
-let cachedItems, chosenRow, headerMarkup='', shownIds=new Set();
-function rowFor(t,fresh) {
+let cachedItems, chosenRow, headerMarkup='';
+function rowFor(t) {
   const group=groupFor(t.collection), on=picking && picked.has(t.id);
   let entry=rowCache.get(t.id);
-  if(!fresh && entry && entry.t===t && entry.group===group && entry.on===on) return entry;
+  if(entry && entry.t===t && entry.group===group && entry.on===on) return entry;
   entry={t,group,on,el:null,lined:false,far:false};
   rowCache.set(t.id,entry);
   return entry;
@@ -103,16 +94,11 @@ function placeRows(quick,rows) {
   for(const el of rows) {
     // When a single row moved down, take it out instead of shifting the rest.
     if(next && next.nextSibling===el) {
-      next.classList.remove('arriving');
       next.remove();
       next=el;
     }
     if(el===next) next=next.nextSibling;
-    else {
-      // An animation would run again when its element is put back.
-      if(el.isConnected) el.classList.remove('arriving');
-      quick.insertBefore(el,next);
-    }
+    else quick.insertBefore(el,next);
   }
 }
 function choose(row) {
@@ -121,7 +107,7 @@ function choose(row) {
   row?.classList.add('chosen');
   chosenRow=row;
 }
-function refreshMatches(list,newSection=false) {
+function refreshMatches(list) {
   const matches=$('.matches'), [header,quick]=matches.children;
   const focused=matches.contains(document.activeElement)?document.activeElement:null;
   const markup=resultsHeader(list);
@@ -142,11 +128,9 @@ function refreshMatches(list,newSection=false) {
     quick.innerHTML=emptyState();
     placed=[];
     choose(null);
-    shownIds.clear();
   } else {
-    // Rows further down than one screen appear without an entrance.
-    const entrances=Math.ceil(innerHeight/40);
-    const entries=shown.map((t,i)=>rowFor(t,newSection && i<entrances));
+    const screenful=Math.ceil(innerHeight/40);
+    const entries=shown.map(rowFor);
     const missing=entries.filter(entry=>!entry.el);
     if(missing.length) {
       const template=document.createElement('template');
@@ -154,47 +138,22 @@ function refreshMatches(list,newSection=false) {
       const drawn=[...template.content.children];
       missing.forEach((entry,i)=>{entry.el=drawn[i];});
     }
-    let delay=0;
-    for(const {t,el} of entries.slice(0,entrances)) {
-      if(t.divider || (!newSection && shownIds.has(t.id))) continue;
-      el.classList.add('arriving');
-      el.style.setProperty('--delay',Math.min(delay,90)+'ms');
-      delay+=newSection?24:12;
-    }
-    shownIds=new Set(shown.map(t=>t.id));
     // A line separates neighbouring templates. Sibling selectors would restyle
     // the whole list for every change, so each row carries its own class.
     entries.forEach((entry,i)=>{
       const lined=i>0 && !entry.t.divider && !shown[i-1].divider;
       if(entry.lined!==lined) entry.el.classList.toggle('lined',entry.lined=lined);
       // Rows past the first screen are laid out only when scrolled near.
-      const far=i>=entrances;
+      const far=i>=screenful;
       if(entry.far!==far) entry.el.classList.toggle('far',entry.far=far);
     });
     placeRows(quick,entries.map(entry=>entry.el));
     choose(rowCache.get(current)?.el);
   }
-  // Long lists keep the search box in reach.
-  matches.parentElement.classList.toggle('long',shown.length>4 && !shown[4].divider);
   if(focused?.dataset.do && document.activeElement!==focused) {
     const {do:action,arg}=focused.dataset;
     const same=arg?`[data-do="${action}"][data-arg="${arg}"]`:`[data-do="${action}"]`;
     matches.querySelector(same)?.focus({preventScroll:true});
-  }
-}
-function updatePrint() {
-  const stamp=$('.center .stamp');
-  const group=activeGroup()?.theme;
-  if(Number(stamp.dataset.print)===printSeed(group)) return;
-  stamp.querySelector('.outgoing')?.remove();
-  const previous=stamp.querySelector('.landscape');
-  stamp.dataset.print=printSeed(group);
-  stamp.insertAdjacentHTML('beforeend',printArt(group));
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) previous.remove();
-  else {
-    previous.classList.add('outgoing');
-    const fade=previous.animate([{opacity:1},{opacity:0}],{duration:380,easing:'ease-out'});
-    fade.onfinish=fade.oncancel=()=>previous.remove();
   }
 }
 function updateSelectBar() {
@@ -213,25 +172,16 @@ function render() {
   updateSelectBar();
   const list=filtered();
   if(!list.some(t=>t.id===current)) current=list[0]?.id;
-  const selected=$('aside .active');
-  const newSection=!selected || filterValue(selected)!==filter;
   for(const button of app.querySelectorAll('nav [data-do=filter],nav [data-do=group]')) {
-    const value=filterValue(button);
-    const pressed=String(value===filter);
-    if(button.getAttribute('aria-pressed')!==pressed) {
-      button.classList.toggle('active',value===filter);
-      button.setAttribute('aria-pressed',pressed);
-    }
-    const count=button.querySelector('small');
-    if(!count) continue;
-    const total=String(value==='All'?counts().all:counts().totals.get(button.dataset.arg)||0);
-    if(count.textContent!==total) count.textContent=total;
+    const on=filterValue(button)===filter;
+    if(button.hasAttribute('aria-current')===on) continue;
+    if(on) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
   }
-  updatePrint();
   if($('#search').value!==query) $('#search').value=query;
   $('.search kbd').hidden=!!query;
   $('.search button').hidden=!query;
-  refreshMatches(list,newSection);
+  refreshMatches(list);
 }
 function drawer(open) {
   document.body.classList.toggle('drawer',open);
@@ -274,14 +224,13 @@ function refreshDates() {
 function openPreview(t) {
   document.body.append($('#notice'));
   viewing={id:t.id,text:t.text};
-  viewer.innerHTML=`${postcard(groupFor(t.collection)?.theme)}
-    <header>${badge(t)}${category(t)}<span class="grow"></span>${star(t)}${btn('close','x','Close')}</header>
-    <h2 dir="auto">${esc(labelFor(t))}</h2><div class="prose"></div>
-    <footer>${btn('edit','pen-line','Edit',t.id,'standard',true)}${copy(t,true)}</footer>`;
+  viewer.innerHTML=`<header><h1 dir="auto">${esc(labelFor(t))}</h1>${star(t)}${btn('close','x','Close')}</header>
+    ${t.collection?category(t):''}<div class="prose"></div>
+    <footer>${btn('edit','pen-line','Edit',t.id,'',true)}${copy(t,true)}</footer>`;
   viewer.showModal();
   refreshDates();
   if(!hasMd) loadMarkdown().then(refreshDates);
-  viewer.scrollTop=0;
+  viewer.querySelector('.prose').scrollTop=0;
   // Only a preview with a live date or time needs to keep checking the clock.
   clearInterval(clock);
   if(/\{(date|time)[:}]/i.test(t.text)) clock=setInterval(refreshDates,1000);
@@ -439,7 +388,7 @@ function focusGroup(name) {
   if($('dialog[open]')) return;
   if($('aside').inert) return $('main [data-do=drawer]').focus();
   const index=library.collections.findIndex(g=>g.name===name);
-  (index<0?$('aside h4 [data-do=edit-group]'):$(`#groups [data-do=edit-group][data-arg="${index}"]`))?.focus();
+  (index<0?$('aside h2 [data-do=edit-group]'):$(`#groups [data-do=edit-group][data-arg="${index}"]`))?.focus();
 }
 function deleteGroup() {
   const group=editingGroup;
@@ -581,7 +530,6 @@ document.addEventListener('click',e=>{
       if(!change(()=>library.update(t,{star:!t.star}))) return;
       render();
       control.classList.toggle('lit',!t.star);
-      control.classList.toggle('just-starred',!t.star);
       control.title=t.star?'Star':'Unstar';
       control.setAttribute('aria-label',control.title);
       break;
@@ -735,8 +683,8 @@ let preferredWidth=0;
 try { preferredWidth=Number(localStorage.getItem(sidebarKey)) || 0; } catch {}
 let shownWidth, shownMax;
 function setWidth(value=preferredWidth,save=false) {
-  const max=Math.max(210,Math.min(480,innerWidth-480));
-  const width=Math.round(Math.min(max,Math.max(210,value||Math.min(282,Math.max(235,innerWidth*.19)))));
+  const max=Math.max(176,Math.min(480,innerWidth-480));
+  const width=Math.round(Math.min(max,Math.max(176,value||176)));
   // Changing the property restyles the whole page, so skip it when a resize
   // only changed the height, as phone address bars do.
   if(width!==shownWidth) {
@@ -764,4 +712,4 @@ resize.onkeydown=e=>{
 resize.ondblclick=()=>setWidth(0,true);
 window.addEventListener('resize',()=>setWidth());
 setWidth();
-resize.setAttribute('aria-valuemin','210');
+resize.setAttribute('aria-valuemin','176');

@@ -126,24 +126,25 @@ test('phone layout, empty start, new template, search, shortcuts and manual orde
   assert.equal(JSON.parse(await load(p))[0].color,'blue');
   assert.equal(await p.evaluate(()=>document.body.scrollWidth),390);
   assert.equal(await p.evaluate(()=>document.getAnimations().length),0);
-  assert.match(await p.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),/light/);
+  assert.match(await p.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),/dark/);
 });
-test('motion settles, copy does not restart the scene, quick collection switches leave one print',async t=>{
+test('nothing is left moving after a copy and quick collection switches',async t=>{
   const p=await newPage(t,{reducedMotion:'no-preference'});
   await p.goto(fileURL);
   await p.evaluate(key=>localStorage.setItem(key,JSON.stringify(['hello','hello'])),key);
   await p.reload();
-  await p.waitForFunction(()=>document.getAnimations().some(a=>a.animationName==='daybreak'));
-  const artwork=await p.locator('.landscape').elementHandle();
+  await p.click('nav [data-arg=All]');
+  const row=await p.locator('.result').first().elementHandle();
   await p.locator('.copy').first().click();
-  assert.equal(await artwork.evaluate(el=>el.isConnected),true);
+  await p.waitForSelector('.copy.copied');
+  assert.equal(await row.evaluate(el=>el.isConnected),true);
   await p.evaluate(()=>{
     for(const group of ['Meetings','Personal','Development','Frequent']) {
       document.querySelector(`nav [data-arg="${group}"]`).click();
     }
   });
-  await p.waitForFunction(()=>document.getAnimations().length===0,null,{timeout:6500});
-  assert.equal(await p.locator('.landscape').count(),1);
+  await p.waitForFunction(()=>document.getAnimations().length===0);
+  assert.deepEqual(await p.locator('nav [aria-current]').allInnerTexts(),['Home']);
 });
 test('malformed library cannot be silently replaced with an empty list',async t=>{
   const p=await newPage(t);
@@ -170,7 +171,7 @@ test('repeated Escape presses keep an unsaved draft until the user discards it',
   await p.goto(fileURL);
   const answers=[false,false,false,true];
   p.on('dialog',dialog=>answers.shift()?dialog.accept():dialog.dismiss());
-  await p.click('aside .new');
+  await p.click('main .new');
   await p.fill('[name=body]','Unsaved draft');
   for(let i=0;i<3;i++) {
     await p.keyboard.press('Escape');
@@ -189,7 +190,7 @@ test('spaces alone are not a search, and an empty backup imports nothing',async 
   await p.reload();
   await p.fill('#search','   ');
   assert.equal(await p.locator('.result').count(),4);
-  assert.notEqual(await p.innerText('.matches h3'),'Search results');
+  assert.notEqual(await p.innerText('.matches h1'),'Search results');
   await p.click('aside footer [data-do=help]');
   const chooser=p.waitForEvent('filechooser');
   await p.click('#help [data-do=import]');
@@ -225,7 +226,7 @@ test('another tab’s copies, stars and edits appear without a reload or a save 
   await a.waitForFunction(()=>window.copied==='1');
   await a.keyboard.press('Escape');
   await b.keyboard.press('Escape');
-  await b.click('aside .new');
+  await b.click('main .new');
   await b.fill('[name=body]','Three');
   await b.click('#editor .primary');
   await a.click('nav [data-arg=All]');
@@ -237,16 +238,23 @@ test('another tab’s copies, stars and edits appear without a reload or a save 
   assert.deepEqual(errors,[]);
 });
 
-test('Autumn has its own landscape colours and the phone editor options fit on one row',async t=>{
+test('collections have four different colours and the phone editor options fit on one row',async t=>{
   const p=await newPage(t,{viewport:{width:320,height:700}});
   await p.goto(fileURL);
-  const suns=await p.evaluate(()=>[0,1,2,3].map(i=>printArt(i).match(/<circle[^>]*fill="(#[0-9a-f]+)"/)[1]));
-  assert.equal(new Set(suns).size,4);
+  assert.equal(await p.evaluate(()=>new Set(collectionTones).size),4);
   await p.click('main .new');
   const tops=await p.evaluate(()=>[...document.querySelectorAll('.options > *')].map(e=>Math.round(e.getBoundingClientRect().top)));
   assert.equal(new Set(tops).size,1);
   const tools=await p.evaluate(()=>[...document.querySelectorAll('.tools button')].map(e=>Math.round(e.getBoundingClientRect().top)));
   assert.equal(new Set(tools).size,1);
+  // Every control stays inside the dialog.
+  assert.deepEqual(await p.evaluate(()=>{
+    const edge=editor.getBoundingClientRect();
+    return [...editor.querySelectorAll('button,input,select,textarea')].filter(e=>{
+      const box=e.getBoundingClientRect();
+      return box.width && (box.left<edge.left || box.right>edge.right);
+    }).map(e=>e.getAttribute('aria-label')||e.textContent);
+  }),[]);
   await p.evaluate(()=>notify('Collection settings could not be read. See Local library.'));
   assert.equal(await p.evaluate(()=>{const n=document.querySelector('#notice');return n.scrollWidth<=n.clientWidth && n.getBoundingClientRect().right<=innerWidth;}),true);
 });
@@ -325,7 +333,6 @@ test('select several templates, shift-click a range and add them to an existing 
   assert.deepEqual(await files(),['','Meetings','Meetings','Meetings','']);
   assert.equal(await p.innerText('#notice'),'Added 3 templates to “Meetings”');
   assert.equal(await p.locator('.selectbar').isVisible(),false);
-  assert.equal(await p.innerText('.group-row:has-text("Meetings") small'),'3');
   // Selections survive a search, and a new collection can be made from the bar.
   await p.click('.matches [data-do=select-mode]');
   await p.fill('#search','One');
@@ -340,7 +347,7 @@ test('select several templates, shift-click a range and add them to an existing 
   await p.fill('[name=groupName]','Starters');
   await p.click('#group-form [type=submit]');
   assert.deepEqual(await files(),['Starters','Meetings','Meetings','Meetings','Starters']);
-  assert.equal(await p.innerText('.matches h3'),'Starters');
+  assert.equal(await p.innerText('.matches h1'),'Starters');
   assert.equal(await p.locator('.result').count(),2);
   // Escape leaves selection mode without changing anything.
   await p.click('.matches [data-do=select-mode]');
@@ -419,7 +426,7 @@ test('create, edit and delete collections on mobile without changing their templ
   await p.goto(fileURL);
   const menu=()=>p.click('main [data-do=drawer]');
   await menu();
-  await p.click('h4 [data-do=edit-group]');
+  await p.click('aside h2 [data-do=edit-group]');
   await p.fill('[name=groupName]',' email ');
   await p.click('#group-form .primary');
   assert.match(await p.innerText('#group-error'),/already exists/);
@@ -427,8 +434,8 @@ test('create, edit and delete collections on mobile without changing their templ
   await p.check('[name=symbol][value=palette]');
   await p.check('[name=theme][value="2"]');
   await p.click('#group-form .primary');
-  assert.equal(await p.innerText('.matches h3'),'Studio & "Art" <b>');
-  assert.equal(await p.locator('.center .stamp').getAttribute('data-print'),'2');
+  assert.equal(await p.innerText('.matches h1'),'Studio & "Art" <b>');
+  assert.equal(await p.evaluate(()=>activeGroup().theme),2);
   await p.click('main .new');
   assert.equal(await p.inputValue('[name=group]'),'Studio & "Art" <b>');
   await p.fill('[name=body]','Keep **this**');
@@ -442,7 +449,7 @@ test('create, edit and delete collections on mobile without changing their templ
   await p.check('[name=theme][value="1"]');
   await p.click('#group-form .primary');
   assert.equal(await p.innerText('.result .category'),'Recent');
-  assert.equal(await p.locator('.center .stamp').getAttribute('data-print'),'1');
+  assert.equal(await p.evaluate(()=>document.querySelector('.result .badge').style.getPropertyValue('--tone')===collectionTones[1]),true);
   await menu();
   await p.locator('.group-edit').last().click();
   p.once('dialog',dialog=>dialog.dismiss());
@@ -501,7 +508,7 @@ test('PWA installs at the project path and opens the same library offline',async
   assert.equal(await p.evaluate(()=>window.requested),true);
   await p.evaluate(()=>dispatchEvent(new Event('appinstalled')));
   assert.equal(await p.locator('.install-slot button').isVisible(),false);
-  await p.click('aside .new');
+  await p.click('main .new');
   await p.fill('[name=body]','Available offline');
   await p.click('#editor .primary');
   await p.context().setOffline(true);
@@ -517,7 +524,7 @@ test('PWA installs at the project path and opens the same library offline',async
   await p.click('#editor .primary');
   await p.goto(url);
   assert.equal(await p.innerText('.result .title'),'Saved offline');
-  assert.equal(await p.evaluate(()=>document.fonts.check('16px DM')),true);
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(24, 24, 26)');
 });
 
 test('long lists redraw only the rows that changed and match a full redraw',async t=>{
@@ -527,7 +534,7 @@ test('long lists redraw only the rows that changed and match a full redraw',asyn
     i===4?{divider:true}:{title:'T '+i,text:'text '+i%13,collection:['Email','Meetings'][i%3]}))),key);
   await p.reload();
   const result=await p.evaluate(()=>{
-    const quick=document.querySelector('.quick'), sticky=()=>document.querySelector('.center').classList.contains('long');
+    const quick=document.querySelector('.quick');
     const redrawn=action=>{
       const before=new Set(quick.children);
       action();
@@ -536,11 +543,10 @@ test('long lists redraw only the rows that changed and match a full redraw',asyn
     const order=()=>[...quick.children].map(el=>Number(el.dataset.id)).join()===
       (manualOrder()?library.items:filtered()).map(t=>t.id).join();
     resetView('All');
-    const out={divider:sticky(),far:quick.querySelectorAll('.far').length>0};
+    const out={far:quick.querySelectorAll('.far').length>0};
     out.star=redrawn(()=>{library.update(library.items[50],{star:true});render();});
     out.move=redrawn(()=>{library.move(2,90);render();});
     out.moved=order();
-    out.sticky=sticky();
     query='text 1'; render();
     out.search=order();
     out.refine=redrawn(()=>{query='text 11';render();});
@@ -552,7 +558,7 @@ test('long lists redraw only the rows that changed and match a full redraw',asyn
     out.lines=[...quick.children].every((el,i,all)=>el.classList.contains('lined')===(i>0 && all[i-1].matches('.result') && el.matches('.result')));
     return out;
   });
-  assert.deepEqual(result,{divider:false,far:true,star:1,move:0,moved:true,sticky:true,search:true,refine:0,refined:true,
+  assert.deepEqual(result,{far:true,star:1,move:0,moved:true,search:true,refine:0,refined:true,
     cleared:true,tick:1,lines:true});
 });
 

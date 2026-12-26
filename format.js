@@ -174,6 +174,7 @@ TOOLS.forEach((t, i) => {
   if (!t) return toolbar.insertAdjacentHTML('beforeend', '<span class="sep"></span>');
   const b = document.createElement('button');
   b.type = 'button';
+  b.className = 'btn icon-only';
   b.dataset.tool = i;
   b.tabIndex = i ? -1 : 0;
   b.title = t[0] + (t[1] ? ` (${t[1]})` : '');

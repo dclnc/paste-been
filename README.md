@@ -22,14 +22,13 @@ Unreadable data is left in place and can be downloaded from Local library. If on
 
 ## Using the library
 
-- Choose **+** beside **Collections** to add one. Choose a pencil to rename a collection, change its icon or landscape, or delete it. Renaming updates its templates. Deleting leaves them unfiled in **All templates**, with their content and order intact.
+- Choose **+** beside **Collections** to add one. Choose a pencil to rename a collection, change its icon or colour, or delete it. Renaming updates its templates. Deleting leaves them unfiled in **All templates**, with their content and order intact.
 - To file several templates at once, choose **Select** above any list. Click templates to tick them, Shift-click to tick a range, or use **Select all**. Selections are kept while you search or switch views. In the bar at the bottom, pick a collection (or **New collection…**) and choose **Add to collection**. **Remove from collection** unfiles them. Escape or ✕ leaves selection mode.
 - **New template** opens an editor. Titles are optional. Choose a collection or leave the template unfiled. Select a colour to override the collection colour. Use **Save template** or Ctrl/⌘+Enter to save.
 - Click a title to preview, star or edit a template. Click the copy icon on a row to copy immediately. Rich destinations receive formatted content and plain-text destinations receive the Markdown text.
 - Press **Ctrl/⌘+K** or **/** to search. Use ↑ and ↓ to choose a result and Enter to copy. Escape clears the search.
 - **All templates** lets you add dividers and drag the handles to move templates and dividers. Use Alt+↑ or Alt+↓ on a row to move it with the keyboard.
 - Drag the sidebar edge or focus it and use ← or → to resize. Double-click or press Home on the edge to reset it. The width is remembered.
-- The landscape changes with the selected collection. Animations follow the system reduced-motion preference.
 
 ## Formatting
 
@@ -50,10 +49,10 @@ Date codes include `YYYY YY MMMM MMM MM M dddd ddd DD D Do`. Time codes include 
 
 ## Development
 
-Serve the repository root as static files, including the JS and CSS files, `manifest.webmanifest` and `assets/`. Fonts, Lucide icons, marked and DOMPurify are bundled with their licences. Template storage is browser-local. The design prototypes remain separate from the application.
+Serve the repository root as static files, including the JS and CSS files, `manifest.webmanifest` and `assets/`. Lucide icons, marked and DOMPurify are bundled with their licences. Template storage is browser-local. The design prototypes remain separate from the application.
 
 When changing bundled files, increment the shell version in `sw.js` and keep its file list up to date. New versions activate after all previous Paste Been tabs and app windows close.
 
-Lists reuse their rows, so code that changes a template must replace its object, as `library.js` does, rather than edit it in place. The Markdown parser loads after the first screen. The bundled fonts keep every character but only the weights the stylesheets use: DM Sans 400–700, Newsreader 480–660 and JetBrains Mono 550. Extend the font files before using others.
+Lists reuse their rows, so code that changes a template must replace its object, as `library.js` does, rather than edit it in place. The Markdown parser loads after the first screen. Colours and controls come from `app-style.css`, a copy of the shared app style, so change those there first. `style.css` holds the layout.
 
 Run `npm ci` and `npm test` with Node 20 or newer and Chrome installed. Set `CHROME_CHANNEL=msedge` to use Edge. The upgrade test reads the old HTML from Git commit `674ef9f` and serves both releases at the same intercepted test URL in a fresh browser context. It uses a test clipboard and synthetic templates.

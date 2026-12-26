@@ -61,8 +61,8 @@ function mergeCollections(base, incoming, templates) {
   return [...groups.values()];
 }
 const colours = {
-  red: '#af382e', orange: '#b34e17', yellow: '#916211', green: '#46713c',
-  teal: '#217570', blue: '#36639b', purple: '#734694', pink: '#a23866', grey: '#615f60'
+  red: '#e07a72', orange: '#dc8a5a', yellow: '#cfa75c', green: '#8fae7c',
+  teal: '#6fb3ab', blue: '#7fa6d6', purple: '#b08fd0', pink: '#d584a4', grey: '#a0a0a7'
 };
 
 function readItems(value) {
