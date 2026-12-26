@@ -335,7 +335,7 @@ test('select several templates, shift-click a range and add them to an existing 
   assert.equal(await p.innerText('#pick-count'),'2 selected');
   await p.selectOption('#pick-target','new');
   await p.keyboard.press('Escape');
-  assert.equal(await p.inputValue('#pick-target'),'');
+  await p.waitForFunction(()=>document.querySelector('#pick-target').value==='');   // the browser reports a closed dialog a moment later
   await p.selectOption('#pick-target','new');
   await p.fill('[name=groupName]','Starters');
   await p.click('#group-form [type=submit]');
