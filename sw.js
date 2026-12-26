@@ -1,12 +1,11 @@
 // Increase the shell version whenever a bundled file changes. A new worker
 // activates after existing windows close, so an edit never forces a reload.
 const prefix='paste-been:'+self.registration.scope+':';
-const version=prefix+'shell-9';
+const version=prefix+'shell-10';
 const shell=[
-  './', 'index.html', 'style.css', 'motion.css', 'icon.svg', 'manifest.webmanifest',
-  'format.js', 'art.js', 'library.js', 'views.js', 'app.js', 'install.js',
-  'assets/marked.umd.js', 'assets/purify.min.js', 'assets/icons.js',
-  'assets/dm-sans.woff2', 'assets/jetbrains-mono.woff2', 'assets/newsreader.woff2'
+  './', 'index.html', 'app-style.css', 'style.css', 'icon.svg', 'manifest.webmanifest',
+  'format.js', 'library.js', 'views.js', 'app.js', 'install.js',
+  'assets/marked.umd.js', 'assets/purify.min.js', 'assets/icons.js'
 ].map(path=>new URL(path,self.registration.scope).href);
 const shellFiles=new Set(shell);
 // The PNG icons are left out: only the browser's installer reads them, while online.

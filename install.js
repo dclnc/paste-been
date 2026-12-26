@@ -14,9 +14,9 @@ function showInstallInfo() {
   const instructions=!hosted
     ? 'Open Paste Been on its HTTPS site to install it. If you move between sites, export a backup first.'
     : 'In Chrome or Edge, look for Install in the address bar or browser menu. On iPhone or iPad, use Share → Add to Home Screen in Safari.';
-  panel.innerHTML='<h3>Install Paste Been</h3>'+(installPrompt
-    ? btn('install','download','Install app','','standard',true)
-    : '<p>'+instructions+'</p>');
+  panel.innerHTML='<h2>Install Paste Been</h2>'+(installPrompt
+    ? btn('install','','Install app','','',true)
+    : '<p class="quiet">'+instructions+'</p>');
 }
 
 async function installApp() {
