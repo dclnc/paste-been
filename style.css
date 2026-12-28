@@ -44,17 +44,22 @@ main { min-height: 100dvh; margin-left: var(--sidebar); padding: 0 24px 20px }
 
 /* Template rows. Their contents line up with the heading, and the hover colour reaches past it. */
 .quick { margin-inline: -10px }
-.result, .divider { display: flex; align-items: center; min-height: 48px; padding-inline: 10px 6px; scroll-margin-block: 80px 16px }
+.result, .divider { position: relative; display: flex; align-items: center; min-height: 48px; padding-inline: 10px 6px; scroll-margin-block: 80px 16px }
 .result.lined { box-shadow: inset 0 1px var(--line) }
 .result:hover, .toolbar:focus-within + .matches .chosen { background: var(--raised) }
-.preview { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 48px; padding: 0 8px 0 0; border: 0; border-radius: var(--radius); background: none; text-align: left; cursor: pointer }
-.preview:focus-visible { outline-offset: -2px }
-.badge, .tick, .chevron { display: grid; flex: none; color: var(--tone, var(--muted)) }
+.row-button { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 48px; padding: 0 8px 0 0; border: 0; border-radius: var(--radius); background: none; text-align: left; cursor: pointer }
+/* The button covers its whole row, so a click anywhere uses the template. The
+   grip and the edit button sit above it. */
+.row-button::after { content: ""; position: absolute; inset: 0 }
+.result > .btn { position: relative; z-index: 1 }
+.row-button:focus-visible { outline: 0 }
+.row-button:focus-visible::after { border-radius: var(--radius); outline: 2px solid var(--accent); outline-offset: -2px }
+.badge, .tick { display: grid; flex: none; color: var(--tone, var(--muted)) }
 .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .category { flex-shrink: 0; max-width: 35%; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap }
-.result .copy { color: var(--muted) }
-.result .copy:hover { color: var(--text) }
-.result .copied, .result .copied:hover { color: var(--success) }
+.result .edit { color: var(--muted) }
+.result .edit:hover { color: var(--text) }
+.copied .badge { color: var(--success) }
 .picked .tick { color: var(--accent) }
 /* Rows away from the screen keep their place without being laid out or painted. */
 .far { content-visibility: auto; contain-intrinsic-height: auto 48px }

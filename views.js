@@ -32,7 +32,7 @@ function btn(action,symbol,label,arg='',cls='',show=false) {
   return `<button type="button" class="btn ${show?'':'icon-only '}${cls}" data-do="${action}" data-arg="${arg}" ${show?'':`title="${esc(label)}"`} aria-label="${esc(label)}">${symbol?icon(symbol):''}${show?esc(label):''}</button>`;
 }
 const star=t=>btn('star','star',t.star?'Unstar':'Star',t.id,t.star?'lit':'');
-const copy=(t,show=false)=>btn('copy','copy','Copy',t.id,show?'primary':'copy',show);
+const copy=t=>btn('copy','copy','Copy',t.id,'primary',true);
 const labels=new WeakMap();
 function labelFor(t) {
   let label=labels.get(t);
@@ -130,15 +130,15 @@ function result(t,ordered) {
   const grip=ordered?btn('move','grip-vertical','Drag to reorder or use Alt + ↑ / ↓',t.id,'grip'):'';
   if(t.divider) return `<div class="divider" data-id="${t.id}">${grip}<hr>${btn('remove-rule','x','Remove divider',t.id)}</div>`;
   const label=esc(labelFor(t));
-  // While selecting, a row toggles its checkbox instead of opening a preview.
+  // While selecting, a row toggles its checkbox instead of copying.
   if(picking) {
     const on=picked.has(t.id);
     return `<div class="result ${on?'picked':''}" data-id="${t.id}">
-    <button class="preview pick" data-do="pick" data-arg="${t.id}" role="checkbox" aria-checked="${on}" title="${label}">
+    <button class="row-button pick" data-do="pick" data-arg="${t.id}" role="checkbox" aria-checked="${on}" title="${label}">
       <span class="tick">${icon(on?'square-check':'square')}</span>${badge(t)}<span class="title" dir="auto">${label}</span>${category(t)}</button></div>`;
   }
   return `<div class="result" data-id="${t.id}">
-    ${grip}<button class="preview" data-do="preview" data-arg="${t.id}" title="${label}">${badge(t)}<span class="title" dir="auto">${label}</span>${category(t)}<span class="chevron">${icon('chevron-right')}</span></button>${copy(t)}</div>`;
+    ${grip}<button class="row-button" data-do="copy" data-arg="${t.id}" title="Copy “${label}”">${badge(t)}<span class="title" dir="auto">${label}</span>${category(t)}</button>${btn('edit','pen-line','Edit',t.id,'edit')}</div>`;
 }
 const manualOrder=()=>filter==='All' && !searching() && !picking;
 function resultsHeader(list) {
