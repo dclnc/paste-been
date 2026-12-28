@@ -30,6 +30,11 @@ async function newPage(t,options={}) {
   });
   return p;
 }
+// The eye in the editor leads to the formatted preview.
+async function openPreview(p,row='.result >> nth=0') {
+  await p.click(`${row} >> .edit`);
+  await p.click('#editor [data-do=preview]');
+}
 async function download(p,selector) {
   const ready=p.waitForEvent('download');
   await p.click(selector);
@@ -73,7 +78,7 @@ test('upgrade through the previous UI on the same origin, preserve order and exp
   await p.click('nav [data-arg=All]');
   assert.deepEqual(await p.locator('.quick > div').evaluateAll(rows=>rows.map(row=>row.querySelector('.title')?.textContent??'divider')),
     ['Welcome','divider','Untitled message','Untitled message']);
-  await p.locator('.preview').first().click();
+  await openPreview(p);
   assert.match(await p.innerText('.prose'),/Hi <name> 👋/);
   assert.equal(await p.innerText('.prose strong'),'Important');
   assert.equal(await load(p),original);
@@ -135,8 +140,8 @@ test('nothing is left moving after a copy and quick collection switches',async t
   await p.reload();
   await p.click('nav [data-arg=All]');
   const row=await p.locator('.result').first().elementHandle();
-  await p.locator('.copy').first().click();
-  await p.waitForSelector('.copy.copied');
+  await p.locator('.row-button').first().click();
+  await p.waitForSelector('.row-button.copied');
   assert.equal(await row.evaluate(el=>el.isConnected),true);
   await p.evaluate(()=>{
     for(const group of ['Meetings','Personal','Development','Frequent']) {
@@ -217,9 +222,9 @@ test('another tab’s copies, stars and edits appear without a reload or a save 
   await a.evaluate(key=>localStorage.setItem(key,JSON.stringify([{title:'One',text:'1'},{title:'Two',text:'2'}])),key);
   await a.reload();
   await b.goto(fileURL);
-  await a.click('.result:has-text("One") .preview');
-  await b.click('.result:has-text("One") .copy');
-  await b.click('.result:has-text("One") .preview');
+  await openPreview(a,'.result:has-text("One")');
+  await b.click('.result:has-text("One") .row-button');
+  await openPreview(b,'.result:has-text("One")');
   await b.click('#viewer [data-do=star]');
   await a.waitForFunction(()=>document.querySelector('#viewer [data-do=star]').classList.contains('lit'));
   await a.click('#viewer [data-do=copy]');
@@ -291,7 +296,7 @@ test('right-to-left text, code blocks and sideways phones display correctly',asy
   await p.reload();
   assert.equal(await p.evaluate(()=>document.querySelector('#search').getBoundingClientRect().bottom<=innerHeight),true);
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.result .title')).direction),'rtl');
-  await p.click('.result .preview');
+  await openPreview(p);
   assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('#viewer .prose > *')].map(e=>getComputedStyle(e).direction)),['rtl','ltr','ltr']);
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#viewer pre code')).backgroundColor),'rgba(0, 0, 0, 0)');
   assert.equal(await p.evaluate(()=>toHtml('plain')),'<p>plain</p>\n');
@@ -362,8 +367,7 @@ test('failed save keeps the edited draft and the previously stored library',asyn
   await p.goto(fileURL);
   await p.evaluate(key=>localStorage.setItem(key,'["original"]'),key);
   await p.reload();
-  await p.click('.preview');
-  await p.click('#viewer [data-do=edit]');
+  await p.click('.result .edit');
   await p.fill('[name=body]','unsaved draft');
   await p.evaluate(()=>{ Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError');}; });
   let warning;
@@ -399,7 +403,7 @@ test('drag order and sidebar size persist and previewing again works after a cop
   assert.equal(saved[1].text,'last');
   assert.equal(saved[2].text,'first');
   for(const title of ['first','last']) {
-    await p.getByTitle(title,{exact:true}).click();
+    await openPreview(p,`.result:has-text("${title}")`);
     await p.click('#viewer [data-do=copy]');
     await p.waitForSelector('#viewer .copied');
     assert.equal(await p.evaluate(()=>window.copied),title);
@@ -412,7 +416,7 @@ test('editing metadata preserves line endings, Markdown and placeholder text',as
   const record={title:'  Notes  ',text:'<name>\r\n- [x] one\r\n- [ ] two\r\n\r\n{time:HH:mm}  ',color:'teal'};
   await p.evaluate(({key,record})=>localStorage.setItem(key,JSON.stringify([record])),{key,record});
   await p.reload();
-  await p.click('.preview');
+  await openPreview(p);
   assert.equal(await p.locator('.prose input:checked').count(),1);
   assert.match(await p.innerText('.prose'),/<name>[\s\S]*\d{2}:\d{2}/);
   await p.click('#viewer [data-do=edit]');
@@ -518,8 +522,7 @@ test('PWA installs at the project path and opens the same library offline',async
     await p.goto(url+address);
     assert.equal(await p.innerText('.result .title'),'Available offline');
   }
-  await p.click('.preview');
-  await p.click('#viewer [data-do=edit]');
+  await p.click('.result .edit');
   await p.fill('[name=body]','Saved offline');
   await p.click('#editor .primary');
   await p.goto(url);
@@ -573,8 +576,8 @@ test('copying before the Markdown parser has loaded still copies formatted text'
   });
   await p.addInitScript(key=>localStorage.setItem(key,'["**Bold**"]'),key);
   await p.goto('http://localhost/paste-been/index.html',{waitUntil:'commit'});
-  await p.click('.result .copy');
-  await p.click('.result .preview');
+  await p.click('.result .row-button');
+  await openPreview(p);
   assert.equal(await p.locator('.prose strong').count(),0);
   assert.equal(await p.evaluate(()=>window.rich),undefined);
   release();
@@ -588,7 +591,7 @@ test('live dates keep updating only while a preview needs them',async t=>{
   await p.goto(fileURL);
   await p.evaluate(key=>localStorage.setItem(key,JSON.stringify(['{time:HH:mm:ss}'])),key);
   await p.reload();
-  await p.click('.preview');
+  await openPreview(p);
   const first=await p.innerText('.prose');
   await p.clock.runFor(3000);
   assert.notEqual(await p.innerText('.prose'),first);
@@ -597,4 +600,64 @@ test('live dates keep updating only while a preview needs them',async t=>{
   const closed=await p.evaluate(()=>viewing.rendered);
   await p.clock.runFor(3000);
   assert.equal(await p.evaluate(()=>viewing.rendered),closed);
+});
+
+test('a click anywhere on a row copies it, and the pencil edits without copying',async t=>{
+  for(const viewport of [{width:1280,height:800},{width:390,height:844}]) {
+    const p=await newPage(t,{viewport});
+    await p.goto(fileURL);
+    await p.evaluate(key=>localStorage.setItem(key,JSON.stringify([{title:'One',text:'1',collection:'Email'},{title:'Two',text:'2'}])),key);
+    await p.reload();
+    const copied=()=>p.evaluate(()=>{const text=window.copied;delete window.copied;return text;});
+    const uses=()=>load(p).then(raw=>JSON.parse(raw)[0].uses||0);
+    for(const view of ['Frequent','All']) {
+      await p.evaluate(view=>resetView(view),view);
+      const row=p.locator('.result:has-text("One")');
+      const icon=await row.locator('.badge').innerHTML();
+      const {width,height}=await row.boundingBox();
+      // Corners and edges included, on either side of the pencil too.
+      for(const position of [{x:1,y:1},{x:width/2,y:height/2},{x:width-2,y:height/2},{x:width-20,y:1}]) {
+        const before=await uses();
+        await row.click({position});
+        await p.waitForFunction(({key,before})=>JSON.parse(localStorage.getItem(key))[0].uses===before+1,{key,before});
+        assert.equal(await copied(),'1');
+      }
+      assert.equal(await p.locator('dialog[open]').count(),0);
+      // The tick gives way to the template's own icon, even after repeated copies.
+      await row.locator('.copied').waitFor();
+      await p.waitForFunction(()=>!document.querySelector('.copied'));
+      assert.equal(await row.locator('.badge').innerHTML(),icon);
+      const before=await uses();
+      await row.locator('.edit').click();
+      assert.equal(await p.inputValue('[name=body]'),'1');
+      assert.equal(await copied(),undefined);
+      assert.equal(await uses(),before);
+      await p.keyboard.press('Escape');
+    }
+    await p.click('.matches [data-do=select-mode]');
+    await p.locator('.result').first().click({position:{x:1,y:1}});
+    assert.equal(await p.innerText('#pick-count'),'1 selected');
+    assert.equal(await copied(),undefined);
+  }
+});
+
+test('previewing from the editor asks before discarding a draft, and new templates have no preview',async t=>{
+  const p=await newPage(t);
+  await p.goto(fileURL);
+  await p.evaluate(key=>localStorage.setItem(key,'["saved"]'),key);
+  await p.reload();
+  let accept=false;
+  p.on('dialog',dialog=>accept?dialog.accept():dialog.dismiss());
+  await p.click('.result .edit');
+  await p.fill('[name=body]','draft');
+  await p.click('#preview');
+  assert.equal(await p.inputValue('[name=body]'),'draft');
+  assert.equal(await p.locator('#viewer').isVisible(),false);
+  accept=true;
+  await p.click('#preview');
+  assert.equal((await p.innerText('.prose')).trim(),'saved');
+  assert.equal(await p.locator('#editor').isVisible(),false);
+  await p.keyboard.press('Escape');
+  await p.click('main .new');
+  assert.equal(await p.locator('#preview').isVisible(),false);
 });

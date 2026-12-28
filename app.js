@@ -226,7 +226,7 @@ function openPreview(t) {
   viewing={id:t.id,text:t.text};
   viewer.innerHTML=`<header><h1 dir="auto">${esc(labelFor(t))}</h1>${star(t)}${btn('close','x','Close')}</header>
     ${t.collection?category(t):''}<div class="prose"></div>
-    <footer>${btn('edit','pen-line','Edit',t.id,'',true)}${copy(t,true)}</footer>`;
+    <footer>${btn('edit','pen-line','Edit',t.id,'',true)}${copy(t)}</footer>`;
   viewer.showModal();
   refreshDates();
   if(!hasMd) loadMarkdown().then(refreshDates);
@@ -251,7 +251,7 @@ function edit(t) {
   fields.body.value=t?.text || '';
   fields.group.value=t ? t.collection||'' : activeGroup()?.name||'';
   fields.color.value=t?.color||'';
-  $('#delete').hidden=!t;
+  $('#delete').hidden=$('#preview').hidden=!t;
   initialDraft=draft();
   editor.showModal();
   fields.title.focus();
@@ -407,6 +407,7 @@ function deleteGroup() {
 }
 fields.color.innerHTML='<option value="">Auto colour</option>'+join(Object.keys(colours),key=>`<option value="${key}">${key[0].toUpperCase()+key.slice(1)}</option>`);
 $('#delete').innerHTML=icon('trash-2');
+$('#preview').innerHTML=icon('eye');
 enableTools(editor,fields.body);
 fields.title.onkeydown=e=>{
   if(e.key==='Enter' && !e.isComposing) {e.preventDefault(); fields.body.focus();}
@@ -430,22 +431,29 @@ form.onsubmit=e=>{
   chosenRow?.scrollIntoView({block:'nearest'});
   notify('Template saved');
 };
-const feedbackTimers=new WeakMap();
+const feedback=new WeakMap();
+// Show a tick in place of the button's icon: the copy icon in a preview, or the
+// template's own icon in a list.
 function confirmCopy(id) {
   const container=viewer.open?viewer:app;
   const button=container.querySelector(`[data-do="copy"][data-arg="${id}"]`);
   if(!button) return false;
   const rect=button.getBoundingClientRect();
   if(rect.top<0 || rect.bottom>innerHeight) return false;
-  clearTimeout(feedbackTimers.get(button));
+  // Copying again while the tick shows must still restore the original icon.
+  const shown=feedback.get(button);
+  clearTimeout(shown?.timer);
+  const original=shown?.original ?? button.querySelector('svg').outerHTML;
   button.classList.add('copied');
   button.querySelector('svg').outerHTML=icon('check');
   if(container===viewer) button.lastChild.textContent='Copied';
-  feedbackTimers.set(button,setTimeout(()=>{
+  const timer=setTimeout(()=>{
+    feedback.delete(button);
     button.classList.remove('copied');
-    button.querySelector('svg').outerHTML=icon('copy');
+    button.querySelector('svg').outerHTML=original;
     if(container===viewer) button.lastChild.textContent='Copy';
-  },1400));
+  },1400);
+  feedback.set(button,{timer,original});
   return true;
 }
 
@@ -525,7 +533,11 @@ document.addEventListener('click',e=>{
       else if(target==='none') assignPicked('');
       break;
     }
-    case 'preview': openPreview(t);break;
+    case 'preview':
+      if(dirty() && !confirm('Discard unsaved changes?')) return;
+      editor.close();
+      openPreview(editing);
+      break;
     case 'star':
       if(!change(()=>library.update(t,{star:!t.star}))) return;
       render();
