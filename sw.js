@@ -1,9 +1,9 @@
 // Increase the shell version whenever a bundled file changes. A new worker
 // activates after existing windows close, so an edit never forces a reload.
 const prefix='paste-been:'+self.registration.scope+':';
-const version=prefix+'shell-11';
+const version=prefix+'shell-12';
 const shell=[
-  './', 'index.html', 'app-style.css', 'style.css', 'icon.svg', 'manifest.webmanifest',
+  './', 'index.html', 'app-style.css', 'style.css', 'icon.png', 'manifest.webmanifest',
   'format.js', 'library.js', 'views.js', 'app.js', 'install.js',
   'assets/marked.umd.js', 'assets/purify.min.js', 'assets/icons.js'
 ].map(path=>new URL(path,self.registration.scope).href);

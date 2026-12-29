@@ -93,7 +93,7 @@ function collectionPanel(group) {
 function shell() {
   return `<button class="scrim" aria-label="Close sidebar" data-do="drawer" tabindex="-1"></button>
   <aside id="sidebar" class="sidebar">
-    <header><a class="brand" href="index.html" data-do="filter" data-arg="Frequent"><img class="logo" alt="" src="icon.svg">Paste Been</a>${btn('drawer','x','Close sidebar','','mobile')}</header>
+    <header><a class="brand" href="index.html" data-do="filter" data-arg="Frequent"><img class="logo" alt="" src="icon.png">Paste Been</a>${btn('drawer','x','Close sidebar','','mobile')}</header>
     <nav aria-label="Library">${tab('Frequent','layers','Home')}${tab('All','library','All templates')}${tab('Starred','star')}${tab('Recent','history')}</nav>
     <h2>Collections${btn('edit-group','plus','New collection')}</h2>
     <nav aria-label="Collections" id="groups">${collectionRows()}</nav>
