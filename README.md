@@ -1,4 +1,4 @@
-# <img src="icon.svg" alt="" width="28" align="top"> Paste Been
+# <img src="icon.png" alt="" width="28" align="top"> Paste Been
 
 A light, local template library for searching, editing and copying formatted text. Open [index.html](index.html) with its scripts, styles and assets in place. There is no build step or account.
 
